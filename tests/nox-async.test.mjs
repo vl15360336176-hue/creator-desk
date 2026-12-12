@@ -85,6 +85,7 @@ test('refreshing credits does not discard an in-flight AI search plan', async ()
   const pending = deferred();
   const { ui } = harness(async op => op === 'plan' ? pending.promise : undefined);
   await ui.refreshStatus();
+  ui.handleInput({ target: { dataset: { noxBrief: '1' }, value: project.brief } }, project);
   const plan = ui.handleClick({ target: { closest: () => ({ dataset: { noxAction: 'generate_plan' } }) } }, project);
   await tick();
   await ui.refreshStatus();

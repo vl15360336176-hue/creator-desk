@@ -1,0 +1,12 @@
+.public-demo :is(#mailConnectionStatus,.storage-label,.header-actions,[data-integration-open],[data-nav="mail"],[data-nav="settings"],[data-nav="integrations"]){display:none!important}
+.demo-banner{display:flex;align-items:center;gap:7px;font-size:13px;color:#737d92}
+.demo-banner strong{color:#454e67;font-weight:600}
+.demo-banner .icon{color:var(--color-accent)}
+#resetDemo{color:#525c73;font-size:13px;gap:7px}
+.demo-complete{color:var(--color-ink-2)}
+@media(max-width:640px){
+ .demo-banner{font-size:11px;line-height:1.5;gap:3px}
+ .demo-banner strong{display:block;font-size:12px}
+ .demo-banner svg,#resetDemo svg{display:none}
+ #resetDemo{font-size:12px;padding:4px}
+}

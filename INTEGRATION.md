@@ -28,7 +28,7 @@ YouTube screening, Nox creator search/lookalikes/profile/audience requests and N
 
 Live screening stores credential references and the selected model, never raw keys. Before each upstream HTTP request the resolver checks active membership, run ownership and current credential revisions. Rotation/disconnect stops future requests; an already-dispatched request cannot be recalled. Admins may inspect/pause other members' runs but cannot execute their paid steps. Idempotent creation retains its original binding.
 
-Only the admin matching `INITIAL_ADMIN_EMAIL` may use old environment presets. Other admins/members never fall back. An explicit disconnect blocks even the original owner's preset fallback. Personal YouTube keys do not inherit `YOUTUBE_EVALUATOR_ANALYTICS_APPROVED`; real evaluator access remains disabled for personal connections in this version. CRM is still shared team data, not a multi-tenant service. See [personal setup](docs/personal-api-connections.md).
+Only the admin matching `INITIAL_ADMIN_EMAIL` may use old environment presets. Other admins/members never fall back. An explicit disconnect blocks even the original owner's preset fallback. Live evaluation is enabled by default for a connected YouTube account. Set `YOUTUBE_EVALUATOR_ANALYTICS_APPROVED=false` to restrict evaluation to mock samples. CRM is still shared team data, not a multi-tenant service. See [personal setup](docs/personal-api-connections.md).
 
 ## Storage and deployment
 

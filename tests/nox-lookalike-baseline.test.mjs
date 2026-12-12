@@ -32,11 +32,12 @@ test('cross-platform lookalikes are graded against their own executed filters, n
   const request = calls.find(c => c.url.endsWith('/lookalikes')).body;
   assert.equal(request.targetPlatform, 'TikTok'); assert.equal(request.country, '德国');
   let html = ui.render({ project, writable: true });
-  assert.match(html, /data-nox-tier="T1"[^>]*>T1 严格达标 <em>1<\/em>/);
+  assert.match(html, /data-nox-tier="T1"[^>]*>符合条件 <em>1<\/em>/);
   assert.doesNotMatch(html, /粉丝 65,000 &lt; 100,000|标签未命中关键词|缺少真实受众/);
+  ui.handleInput({ target: { dataset: { noxBrief: '1' }, value: project.brief } }, project);
   await click(ui, { noxAction: 'generate_plan' });
   html = ui.render({ project, writable: true });
-  assert.match(html, /data-nox-tier="T1"[^>]*>T1 严格达标 <em>1<\/em>/);
+  assert.match(html, /data-nox-tier="T1"[^>]*>符合条件 <em>1<\/em>/);
   await click(ui, { noxAction: 'set_tier_filter', noxTier: 'T1' });
   assert.match(ui.render({ project, writable: true }), /Craft creator/);
 });
@@ -44,15 +45,16 @@ test('cross-platform lookalikes are graded against their own executed filters, n
 test('a generated plan cannot regrade an already executed normal-search result', async () => {
   const { ui } = await setup();
   await submit(ui, 'search', { keywords: 'cricut', country: '德国', followerMin: '50000', avgViewMin: '20000', hasEmail: false });
-  assert.match(ui.render({ project, writable: true }), /data-nox-tier="T1"[^>]*>T1 严格达标 <em>1<\/em>/);
+  assert.match(ui.render({ project, writable: true }), /data-nox-tier="T1"[^>]*>符合条件 <em>1<\/em>/);
+  ui.handleInput({ target: { dataset: { noxBrief: '1' }, value: project.brief } }, project);
   await click(ui, { noxAction: 'generate_plan' });
-  assert.match(ui.render({ project, writable: true }), /data-nox-tier="T1"[^>]*>T1 严格达标 <em>1<\/em>/);
+  assert.match(ui.render({ project, writable: true }), /data-nox-tier="T1"[^>]*>符合条件 <em>1<\/em>/);
 });
 
 test('lookalike grading still enforces its own country and numeric thresholds', async () => {
   const { ui } = await setup();
   await submit(ui, 'lookalikes', { ...similar, country: '美国', followerMin: '100000', avgViewMin: '30000' });
   const html = ui.render({ project, writable: true });
-  assert.match(html, /data-nox-tier="T1"[^>]*>T1 严格达标 <em>0<\/em>/);
-  assert.match(html, /data-nox-tier="excluded"[^>]*>排除\/偏差 <em>1<\/em>/);
+  assert.match(html, /data-nox-tier="T1"[^>]*>符合条件 <em>0<\/em>/);
+  assert.match(html, /data-nox-tier="excluded"[^>]*>已排除 <em>1<\/em>/);
 });

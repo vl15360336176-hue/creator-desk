@@ -1,3 +1,4 @@
+import * as desk from '../public/desk-ui.mjs';
 import { createIntegrationsUI } from '../public/crm-integrations.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,7 +62,7 @@ function crmHarness(onImport = rows => Response.json({ items: rows.map((row, i) 
     location: { hash: '' },
     setTimeout: () => 1, clearTimeout() {},
     parseCSV, csvText, csvHeaders, Blob,
-    createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
+    desk,createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
     URL: { createObjectURL(blob) { const id = 'blob:' + blobs.size; blobs.set(id, blob); return id; }, revokeObjectURL() {} },
     createIntegrationsUI, createMailUI: () => ({ loadStatus: async () => {}, afterRender() {} }),
     createScreeningUI: () => ({open:async()=>{},render:()=>'',afterRender(){},leave(){}}),
@@ -395,7 +396,7 @@ test('partial mail body guidance covers unavailable content as well as long cont
 
 test('header guide button opens the consolidated usage guide modal with workflow and boundary notes', async () => {
   const workspaceHtml = readFileSync(new URL('../public/workspace.html', import.meta.url), 'utf8');
-  assert.match(workspaceHtml, /id="openGuide"[^>]*><span>使用说明<\/span>/);
+  assert.match(workspaceHtml, /id="openGuide"[^>]*>(?:<svg[^]*?<\/svg>)?<span>使用说明<\/span>/);
   const h = await crmHarness();
   await h.dispatch('click', { id: 'openGuide', dataset: {}, closest() { return this; }, hasAttribute() { return false; } });
   const modal = h.node('#modal');

@@ -1,3 +1,4 @@
+import * as desk from '../public/desk-ui.mjs';
 import { createIntegrationsUI } from '../public/crm-integrations.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ function harness(fetchActivity=async pid=>({items:[{id:pid+'-event',creator_id:'
     setTimeout:()=>1,clearTimeout(){},Date,Intl,URL,Response,
     FormData:class{constructor(form){this.values=Object.entries(form.values??{});}*[Symbol.iterator](){yield* this.values;}},
     renderProjectWorkspace,parseProjectRoute,parseCreatorRoute,projectTabs,
-    createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
+    desk,createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
     createIntegrationsUI, createMailUI:()=>({loadStatus:async()=>{},afterRender(){},loadCreator(){},handleReturn(){},creatorPanel:()=>''}),
     createScreeningUI:()=>({leave(){},open:(...args)=>screenCalls.push(args),render:()=>'',afterRender(){}}),
     fetch:async(url,options)=>{requests.push({url,options});if(options?.method==='POST'){const {action,input}=JSON.parse(options.body);if(action==='project.save'&&!input.id){const id='new-project-'+data.projects.length;data.projects.push({...input,id});return Response.json({id});}}const q=new URL(url,'http://local.test').searchParams;if(q.get('action')==='activities')return Response.json({items:[],nextOffset:null});if(q.get('action')==='project.activities')return Response.json(await fetchActivity(q.get('project_id'),q.get('offset')));return Response.json(data);}
@@ -33,7 +34,7 @@ function harness(fetchActivity=async pid=>({items:[{id:pid+'-event',creator_id:'
 }
 test('default entry and browser navigation retain discovery source and every legacy workspace destination',async()=>{
  const h=harness();for(const c of h.data.creators)c.updated_at='2026-11-23T00:00:00Z';h.location.hash='';await h.api.start();assert.equal(h.api.get().view,'discovery');
- const nav=h.node('#nav').innerHTML;assert.ok(nav.indexOf('data-nav="discovery"')<nav.indexOf('data-nav="overview"'));for(const key of ['overview','creators','projects','mail','followups','settings'])assert.ok(nav.includes(`data-nav="${key}"`));
+ const nav=h.node('#nav').innerHTML;assert.ok(nav.indexOf('data-nav="overview"')<nav.indexOf('data-nav="discovery"'));for(const key of ['overview','creators','projects','mail','followups','settings'])assert.ok(nav.includes(`data-nav="${key}"`));
  for(const [hash,pid,source] of [['#discovery/pa?source=nox','pa','nox'],['#discovery/pb','pb','nox'],['#discovery/pa?source=discover','pa','discover'],['#discovery/pa?source=nox','pa','nox']]){
   h.location.hash=hash;h.hashchange();assert.equal(h.api.get().view,'discovery');assert.equal(h.api.get().selectedId,pid);assert.equal(h.screenCalls.at(-1)[0],pid);assert.equal(h.screenCalls.at(-1)[1].sourceType,source);assert.equal(h.screenCalls.at(-1)[1].embedded,true);
  }
@@ -174,7 +175,7 @@ test('search inputs defer updates during IME composition and update only the res
     window:{addEventListener:(n,fn)=>windows.set(n,fn),matchMedia:()=>({matches:false}),scrollTo(){}},
     setTimeout:()=>1,clearTimeout(){},Date,Intl,URL,Response,Blob,
     renderProjectWorkspace,parseProjectRoute,parseCreatorRoute,projectTabs,
-    createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
+    desk,createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
     csvText:rows=>rows.map(r=>r.join(',')).join('\n'),csvHeaders:['达人名称'],
     createIntegrationsUI, createMailUI:()=>({loadStatus:async()=>{},afterRender(){},loadCreator(){},handleReturn(){},creatorPanel:()=>''}),
     createScreeningUI:()=>({leave(){},open(){},render:()=>'',afterRender(){}}),
@@ -227,7 +228,7 @@ test('exportCsv audits via lightweight export.csv_audit without calling full exp
     setTimeout:()=>1,clearTimeout(){},Date,Intl,Response,Blob,
     URL:{createObjectURL:()=>'blob:csv',revokeObjectURL(){}},
     renderProjectWorkspace,parseProjectRoute,parseCreatorRoute,projectTabs,
-    createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
+    desk,createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash,
     csvText:rows=>rows.map(r=>r.join(',')).join('\n'),csvHeaders:['达人名称','平台','平台账号','主页链接','邮箱','国家或地区','内容领域','粉丝量','联系方式来源','备注'],
     createIntegrationsUI, createMailUI:()=>({loadStatus:async()=>{},afterRender(){},loadCreator(){},handleReturn(){},creatorPanel:()=>''}),
     createScreeningUI:()=>({leave(){},open(){},render:()=>'',afterRender(){}}),

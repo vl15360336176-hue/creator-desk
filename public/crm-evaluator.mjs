@@ -34,6 +34,7 @@ function videoLink(video, source) {
 }
 
 export function createEvaluatorUI({ getRoot, getProjects, canWrite, saveResult, refreshCRM, fetchSample = requestSample }) {
+  let autoSample = false;
   let input = '';
   let mode = 'long';
   let currency = 'USD';
@@ -274,6 +275,10 @@ export function createEvaluatorUI({ getRoot, getProjects, canWrite, saveResult, 
     const root = getRoot();
     if (!root || root === lastBoundRoot) return;
     lastBoundRoot = root;
+    if (autoSample) {
+      autoSample = false;
+      void load(input, 'mock');
+    }
     root.addEventListener('submit', event => {
       if (event.target.matches('[data-evaluator-load]')) {
         event.preventDefault();
@@ -322,5 +327,18 @@ export function createEvaluatorUI({ getRoot, getProjects, canWrite, saveResult, 
     });
   }
 
-  return { render, afterRender };
+  // Real channels always require an explicit load. Only the static dataset supplies a preset target.
+  function prepare(reference, link, demoTarget) {
+    input = reference;
+    quoteAmount = link?.quote != null && link.quote !== '' && finite(Number(link.quote)) ? Number(link.quote) : null;
+    currency = QUOTE_CURRENCIES.includes(link?.currency) ? link.currency : 'USD';
+    targetCpm = demoTarget ?? null;
+    autoSample = demoTarget != null;
+  }
+  function sampleFor(id) {
+    if (!loaded || loaded.crm.creatorId !== id || loaded.cache === 'stale') return null;
+    return { snapshot: loaded.snapshot, mode, targetCpm, currency, excludedVideoIds: [...excluded] };
+  }
+  return { render, afterRender, prepare, sampleFor };
+
 }

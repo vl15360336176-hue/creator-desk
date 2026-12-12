@@ -4,63 +4,75 @@
 
 # CreatorDesk
 
-**面向出海红人营销团队的全链路工作台**  
-AI 拆词寻源 · 控本排雷 · 合作测算 · 防撞单建联 CRM
+**面向出海红人营销团队的全链路工作台**<br />
+从一份海外投放需求出发，找到合适的达人，核对报价与档期，再把跟进记录留给团队。
 
-[![Tests](https://img.shields.io/badge/tests-683%20passing-2da44e?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-689%20passing-2da44e?style=flat-square)](tests/)
 [![Runtime](https://img.shields.io/badge/runtime-Cloudflare%20Workers-000000?style=flat-square)](package.json)
 [![Database](https://img.shields.io/badge/DB-D1%20%2B%20Drizzle-f38020?style=flat-square)](db/schema.ts)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.13-339933?style=flat-square)](package.json)
 [![Channels](https://img.shields.io/badge/channels-YT%20%C2%B7%20IG%20%C2%B7%20TT-4f46e5?style=flat-square)](#features)
 
-[核心功能](#features) · [界面预览](#screenshots) · [系统架构](#architecture) · [技术栈与结构](#stack) · [快速启动](#quickstart) · [完整文档](#docs)
+[体验样例](#demo) · [核心功能](#features) · [界面预览](#screenshots) · [系统架构](#architecture) · [技术栈与结构](#stack) · [快速启动](#quickstart) · [完整文档](#docs)
 
 <br />
 
-<img src="docs/images/02-nox-plan.jpg" alt="CreatorDesk 寻源与控本工作台" width="100%" />
+<img src="docs/images/02-sourcing.jpg" alt="AI 寻源工作台，按条件筛选美国美妆达人并查看推荐依据" width="100%" />
 
 </div>
 
-> [!TIP]
-> **零 API 密钥即可本地体验**：无需提前配置聚星、YouTube 或 DeepSeek 密钥，本地启动后可在「AI 达人发现与筛选 → 查看合成流程样例」和「合作测算 → 加载模拟样本」中完整体验寻源、初筛、CPM 测算与 CRM 防撞单流程。
+<a id="demo"></a>
+## 体验美国美妆投放样例
+
+公开体验版和团队版共用工作台界面。样例中的达人、频道、报价和沟通记录均为合成数据。无需登录或配置密钥，操作只影响当前页面，刷新或点击「重置演示数据」即可恢复。真实发信、密钥配置和团队备份均已停用。
+
+1. 从**工作概览**进入「美国开架底妆首发」，查看今天需要跟进谁、谁已回复、哪个项目可能撞档。
+2. 点击「查看符合条件的达人」进入 **AI 寻源**。样例中 8 位候选有 5 位符合条件，可切换到「待核实」或「已排除」查看原因。选择「YouTube AI 主动找人」查看四问决策卡，展开「查看资料与步骤」核对原文。
+3. 打开「杏色试色台」的**达人档案**，点击「查看关联记录」核对另一位同事的合作档期。
+4. 进入**合作测算**。10 条有效视频的中位播放量为 22,300。把报价从 680 美元改为 540 美元，预估 CPM 从 30.49 美元降至 24.22 美元。取消勾选一条视频，可继续比较样本变化。
+
+[本地运行体验版](#quickstart) · [配置团队版](#team)
 
 <a id="features"></a>
 ## ✨ 核心功能模块
 
 | 模块 | 解决什么业务痛点 | 关键工程与风控机制 |
 | :--- | :--- | :--- |
-| **🔍 AI 达人发现与筛选** | 告别凭经验凑词和盲搜烧积分；输入 Brief 自动拆解当地语赛道词，跨 YouTube / IG / TikTok 检索及标杆相似扩量 | 0 积分 AI 拆词、`L0` 红线 / `L1` 弹性降级、15 分探底早停、免费标签预筛、打回原因反哺排除词 |
-| **🧪 多步证据初筛** | 防止大模型“把频道自设地区臆测成受众国”等幻觉，输出可逐条核对原文的推荐决策卡 | 程序前置硬门槛预检（0 Token）、三角色证据校验流、单候选最多 2 轮返工 / 12 次调用封顶 |
-| **🧮 合作测算** | 粘贴 YouTube 主页、Handle、频道 ID 或视频链接，自动拉取近 10 条普通长视频计算均播 / 中位数 / P25，改价即时重算预估 CPM 与报价上限 | 前后端同构纯函数 `evaluate()`、D1 24h 链接别名缓存、手动勾选剔除、直连 CRM 查重与拒联校验 |
-| **🗂️ 防撞单共享 CRM** | 根治多张表格并行导致的跨项目撞单、改名漏查与黑名单误发 | 「共享达人底表」与「项目独立合作单」解耦、频道 ID / Handle 归一化索引、全局 DNC 拦截、乐观锁防覆盖 |
-| **✉️ 邮件工作台与跟进待办** | 筛完名单无需切工具搬运，工作台内预览发信并按北京时间自动归类今日 / 逾期待办 | 打通飞书邮箱与 Gmail、邮件原文仅本人可见、沟通纪要全团队共享、发信超时锁定草稿防重发 |
+| **工作概览与待办** | 按负责人查看逾期、今日跟进、待处理回复和进行中的项目 | 从概览进入对应的待办列表，也可按项目查看寻源进度和候选分布 |
+| **AI 寻源** | 把合作需求转成当地语言关键词，在 YouTube、Instagram、TikTok 搜索或按标杆账号找相似达人 | 区分硬性条件和可放宽条件，支持排除词与不匹配原因反馈。AI 拆词不扣聚星积分，真实模型调用单独计费，聚星探底预算默认 15 分 |
+| **多步证据初筛** | 从「先看谁、为什么值得看、还缺什么、下一步做什么」四个问题核对推荐 | 程序先检查数值门槛，再做原文引证与独立复核。频道自设地区与受众地区分开判断，单个候选最多返工 2 轮、预留 12 次模型请求 |
+| **合作测算** | 输入 YouTube 主页、账号、频道 ID 或视频链接，比较不同报价和样本下的预估成本 | 默认取最近 10 条符合条件的长视频，显示均值、中位数和 P25。报价影响 CPM，目标 CPM 和中位播放量决定报价上限 |
+| **共享 CRM 与防撞单** | 联系前核对其他项目、负责人、报价与沟通时间线 | 同一达人共享一份档案，各项目独立保存合作记录。通过频道 ID 与账号归一化查重，支持全局「不再联系」标记和并发版本检查 |
+| **邮件工作台** | 在团队版中连接飞书邮箱或 Gmail，人工预览后发信 | 邮件原文仅连接人可见，团队共享手工沟通摘要。发信结果不明确时锁定草稿，防止重复发送 |
 
 <a id="screenshots"></a>
 ## 📸 界面预览
 
+以下截图均截自免登录体验版，使用模拟数据。
+
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/images/05-evaluator.jpg" alt="合作测算与 CPM 报价评估" width="100%" />
+      <img src="docs/images/05-pricing.jpg" alt="合作测算与 CPM 报价评估" width="100%" />
       <br />
-      <sub><b>合作测算与 CPM 评估</b> · 均播 / 中位数 / P25、改价即时重算 CPM 与报价上限</sub>
+      <sub><b>合作测算与 CPM 评估</b> · 修改报价、调整视频样本，实时比较预估 CPM</sub>
     </td>
     <td width="50%">
-      <img src="docs/images/01-overview.jpg" alt="工作概览与今日待办" width="100%" />
+      <img src="docs/images/01-workspace.jpg" alt="工作概览与今日待办" width="100%" />
       <br />
-      <sub><b>工作概览与今日待办</b> · 按北京时间汇总团队跟进进度、待回复与逾期提醒</sub>
+      <sub><b>工作概览与今日待办</b> · 按负责人查看到期待办、下一步行动与项目进度</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/images/03-human-review.jpg" alt="四问决策卡与人工复核" width="100%" />
+      <img src="docs/images/03-decision.jpg" alt="四问决策卡与人工复核" width="100%" />
       <br />
-      <sub><b>四问决策卡与人工复核</b> · 聚焦先看谁 / 原文依据 / 资料缺口 / 下一步</sub>
+      <sub><b>四问决策卡与人工复核</b> · 核对推荐理由、原文依据、资料缺口与下一步</sub>
     </td>
     <td width="50%">
-      <img src="docs/images/04-creator-detail.jpg" alt="达人共享档案与跨项目沟通时间线" width="100%" />
+      <img src="docs/images/04-profile.jpg" alt="达人共享档案与跨项目沟通时间线" width="100%" />
       <br />
-      <sub><b>达人共享档案与跨项目时间线</b> · 历史合作记录、多项目报价与邮箱往来统一视图</sub>
+      <sub><b>达人共享档案与跨项目时间线</b> · 核对档期、项目报价、视频表现与沟通记录</sub>
     </td>
   </tr>
 </table>
@@ -68,9 +80,11 @@ AI 拆词寻源 · 控本排雷 · 合作测算 · 防撞单建联 CRM
 <a id="architecture"></a>
 ## 🏗️ 系统架构与数据流
 
+下图展示团队版的数据流。公开体验版只加载静态文件，浏览器内的模拟接口负责提供演示数据与计算结果。
+
 ```mermaid
 flowchart LR
-    A["输入项目 Brief / 达人链接"] --> B["控本召回与硬门槛预检<br/>L0/L1 降级 · 均播门槛 · 15分早停"]
+    A["输入项目 Brief / 达人链接"] --> B["控本召回与硬门槛预检<br/>固定红线 · 可放宽条件 · 积分上限"]
     A --> C["合作测算引擎<br/>D1 24h 别名缓存 · 中位数 / P25 / CPM"]
     B --> D["多步证据校验与入库闸门<br/>原文引证 · 唯一身份 · 缺口勾选 · DNC"]
     C --> D
@@ -81,16 +95,17 @@ flowchart LR
 <summary>📌 已验证的工程指标与核心设计细节（点击展开）</summary>
 
 1. **前置程序预检，把大模型留给真正需要语义判断的样本**
-   - 订阅区间、近 10 条有效上传均播、同频道去重全部在规则层完成。在美国美妆真实试跑中，5 次 YouTube 搜索召回 155 个独立频道，程序预检在 **0 模型 Token** 阶段直接过滤了 130 个不达标或缺数据频道。
+   - 订阅区间、近 10 条有效上传均播、同频道去重全部在规则层完成。[一次美国美妆项目的试跑记录](docs/superpowers/progress/2026-11-20-discovery.md#真实结果)显示，5 次 YouTube 搜索返回 155 个独立频道。规则预检剔除了 122 个不符合条件和 8 个缺少必需数据的频道。10 个通过预检进入深筛，达到数量上限后，其余 15 个未检查播放量。此处是历史试跑结果，页面截图使用独立的合成样例。
    - 过线候选再进入「事实与缺口提取 → 原文引证定档 → 独立校验纠偏」多步证据流，专门拦截无原文支撑的推断。
 
 2. **合作测算的同构计算与合规保护**
-   - 核心算法收口在零依赖共享模块 [`public/shared/evaluator-math.mjs`](public/shared/evaluator-math.mjs)，Node 服务端与浏览器原生 ESM 直接复用同一份 `evaluate()`，首次拉取样本后改报价、改目标 CPM、勾选剔除视频全部在浏览器即时重算，不重复消耗配额。
-   - 公开视频样本按频道 ID 与链接别名（`@handle` / 视频链接）在 D1 中缓存 24 小时、超过 30 天自动清理；真实 YouTube 拉取默认受 `YOUTUBE_EVALUATOR_ANALYTICS_APPROVED` 环境变量门控，默认仅开放模拟样本。
+   - 核心算法收口在零依赖共享模块 [`public/shared/evaluator-math.mjs`](public/shared/evaluator-math.mjs)，Node 服务端与浏览器原生 ESM 直接复用同一份 `evaluate()`，首次拉取样本后可在浏览器中改报价、改目标 CPM 和剔除视频，无须重复取样。
+   - 预估 CPM = 单条报价 × 1,000 ÷ 中位播放量。报价上限 = 目标 CPM × 中位播放量 ÷ 1,000。样本无有效中位播放量时不输出估算。
+   - 公开视频样本按频道 ID 与链接别名（`@handle` / 视频链接）在 D1 中缓存 24 小时。取样时清理超过 30 天的记录。团队版可使用个人 YouTube 连接，部署者可设置 `YOUTUBE_EVALUATOR_ANALYTICS_APPROVED=false` 关闭真实测算。
 
 3. **自动化测试与发布安全护栏**
-   - 全量测试 **`639 / 639` 通过**，覆盖身份归一化查重、并发版本锁、全局「不再联系」实时拦截、单号测算公式边界与 D1 缓存策略。
-   - 所有写入和测算 API 强制同源 `Origin` 校验与角色权限控制（`viewer` 只读拦截）；发布脚本 [`scripts/prepare-screening-release.mjs`](scripts/prepare-screening-release.mjs) 自动清理构建产物中的本地 `.dev.vars`，防止密钥带入发布包。
+   - 离线测试 **689 项通过**，覆盖身份归一化查重、并发版本锁、全局「不再联系」实时拦截、单号测算公式边界与 D1 缓存策略。
+   - 团队版对写入和测算请求进行来源与角色校验。发布脚本 [`scripts/prepare-screening-release.mjs`](scripts/prepare-screening-release.mjs) 自动清理构建产物中的本地 `.dev.vars`，防止密钥带入发布包。
 
 </details>
 
@@ -100,10 +115,11 @@ flowchart LR
 | 层次 | 选型 | 说明 |
 | :--- | :--- | :--- |
 | **应用框架与运行时** | Next.js 16 (Vinext) + Cloudflare Workers | API 路由与静态工作台统一部署 |
+| **公开体验版** | Vite + 浏览器内模拟 API | 独立静态目录，可挂载在腾讯云 CloudBase 的 `/creatordesk-demo/` 子目录 |
 | **数据库与迁移** | Cloudflare D1 (SQLite) + Drizzle ORM | `0000`–`0006` 增量 SQL 迁移管理 |
-| **前端交互** | 原生浏览器 ESM 模块 + 飞书风浅色 CSS | 零前端打包链路，前后端共享 `public/shared/` 纯函数 |
-| **外部服务集成** | YouTube Data API v3 · 聚星 · DeepSeek · 飞书 / Gmail | 支持网页「我的 API」加密接入，浏览器零暴露 |
-| **测试与类型校验** | Node 内置 `node:test` (683 用例) · Zod · TypeScript | 边界参数严格 Schema 校验 |
+| **前端交互** | 原生浏览器 ESM + CSS | 前后端复用 `public/shared/` 纯函数，工作台适配桌面与手机 |
+| **外部服务集成** | YouTube Data API v3 · 聚星 · DeepSeek · 飞书 / Gmail | 个人 API 由服务端加密保存，保存后页面不回显完整密钥 |
+| **测试与类型校验** | Node 内置 `node:test` · Zod · TypeScript | 边界参数严格 Schema 校验 |
 
 ```text
 creator-desk/
@@ -117,25 +133,37 @@ creator-desk/
 ├── public/
 │   ├── shared/               # 前后端同构纯函数（evaluator-math、nox-tiering 等）
 │   ├── workspace.html        # 工作台主入口
-│   └── crm-*.mjs             # 寻源、合作测算、我的 API、项目管理与邮件视图
-├── scripts/                  # 一键本地启动、演示种子与发布前密钥清理脚本
-└── tests/                    # 683 项单元测试与集成测试
+│   ├── crm-*.mjs             # 寻源、合作测算、我的 API、项目管理与邮件视图
+│   └── desk-ui.mjs / desk.css # 工作概览、寻源结果与达人详情组件和样式
+├── demo/                     # 公开体验版的模拟接口、合成数据与浏览器入口
+├── scripts/                  # 本地启动、静态体验版构建与发布前检查
+└── tests/                    # 单元测试与集成测试
 ```
 
 <a id="quickstart"></a>
 ## 🚀 本地快速启动
 
-需要 **Node.js >= 22.13.0** 与 Git，**两行命令直接跑起来**（自动建表补迁移、自动生成本地加密密钥、本机访问自动免登录）：
+准备 Git 与 Node.js 22.13.0 或更高版本。进入仓库根目录后先执行一次 `npm run install:ci`。
+
+### 免登录静态体验版
+
+以下命令使用 Python 3 启动本机静态服务。也可以用其他静态服务器托管构建目录。
 
 ```sh
-npm run install:ci
+npm run build:public-demo
+python3 -m http.server 5188 --bind 127.0.0.1 --directory dist-public-demo
+```
+
+打开 [本机体验版](http://127.0.0.1:5188/)。构建脚本只复制工作台所需的静态文件，入口为 `dist-public-demo/index.html`。模拟脚本先于工作台模块执行，浏览器的内容安全策略同时禁止真实网络接口请求。发布到静态托管时只上传 `dist-public-demo/` 内的文件，保留子目录结构。
+
+<a id="team"></a>
+### 本地团队版
+
+```sh
 npm run start:local
 ```
 
-启动后直接打开浏览器访问：`http://127.0.0.1:5173`
-
-- **没有 API Key**：进入「AI 达人发现与筛选 → 查看合成流程样例」或「合作测算 → 加载模拟样本」，零配置体验全流程。
-- **有自己的 API Key**：点击左侧 **「我的 API」** 直接粘贴验证 YouTube / DeepSeek / 聚星 Key，无需手工编辑环境变量（详见 [个人 API 接入说明](docs/personal-api-connections.md)）。
+首次启动会初始化本地数据库、补齐迁移并生成本地加密配置。打开 [本机工作台](http://127.0.0.1:5173/)，默认进入「AI 寻源」。在「我的 API」中配置个人连接后可使用对应服务，真实请求可能消耗配额或产生费用。没有密钥时，仍可使用共享 CRM 和「合作测算 → 加载模拟样本」。
 
 <details>
 <summary>高级 / 手动初始化与环境变量配置（可选）</summary>
@@ -144,7 +172,7 @@ npm run start:local
 
 </details>
 
-运行全量离线测试与类型检查：
+### 离线测试与类型检查
 
 ```sh
 npm run test:offline

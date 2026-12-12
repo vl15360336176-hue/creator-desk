@@ -12,8 +12,9 @@
 | 聚星搜索、翻页、相似达人、主页和受众读取 | 聚星 |
 | 聚星检索后继续 YouTube AI 深筛 | 聚星 + YouTube + DeepSeek |
 | 合作测算的模拟样本 | 不需要 API |
+| 合作测算的真实样本 | YouTube，且站点允许真实测算 |
 
-合作测算有独立的真实数据权限条件。保存个人 YouTube Key 不会继承部署者的 `YOUTUBE_EVALUATOR_ANALYTICS_APPROVED` 开关；本版个人连接的真实测算保持关闭，可以加载模拟样本。部署者原有、已获准的站点预置路径保留。
+团队版连接个人 YouTube 后，默认可拉取真实样本。部署者可设置 `YOUTUBE_EVALUATOR_ANALYTICS_APPROVED=false`，仅开放模拟样本。真实请求会使用相应账号的配额。公开静态体验版始终使用合成数据。
 
 ## 网页内操作
 

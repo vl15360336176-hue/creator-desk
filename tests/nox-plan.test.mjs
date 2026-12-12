@@ -334,6 +334,7 @@ test('Nox UI supports DeepSeek plan generation, lane switching, pagination, reje
 
   await ui.refreshStatus();
   // 1. Generate DeepSeek plan
+  ui.handleInput({ target: { dataset: { noxBrief: '1' }, value: project.brief } }, project);
   await ui.handleClick({ target: { closest: () => ({ dataset: { noxAction: 'generate_plan' } }) }, preventDefault() {} }, project);
   let html = ui.render({ project, writable: true });
   assert.match(html, /日常全脸 GRWM/);

@@ -106,7 +106,7 @@ test('paid public details survive searches without overwriting current do-not-co
   assert.match(html(ui), /Unlocked one/);
   assert.match(html(ui), /不再联系/);
   assert.doesNotMatch(html(ui), /data-nox-action="join"/);
-  assert.match(html(ui), /160K/);
+  assert.match(html(ui), /title="160,000">16 万/);
   await search(ui);
   assert.match(html(ui), /Unlocked one/);
   assert.match(html(ui), /不再联系/);

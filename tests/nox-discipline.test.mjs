@@ -332,6 +332,7 @@ test('Nox UI enforces probe budget early-stop, smart unlock skipping off-topic, 
 
   await ui.refreshStatus();
   // 1. Plan renders L0/L1/L2 contract & sets probe budget to 5
+  ui.handleInput({ target: { dataset: { noxBrief: '1' }, value: project.brief } }, project);
   await ui.handleClick({ target: { closest: () => ({ dataset: { noxAction: 'generate_plan' } }) }, preventDefault() {} }, project);
   let html = ui.render({ project, writable: true });
   assert.match(html, /L0 绝不退红线/);
@@ -342,8 +343,8 @@ test('Nox UI enforces probe budget early-stop, smart unlock skipping off-topic, 
   await ui.handleSubmit({ target: { closest: sel => sel === '[data-nox-form="search"]' ? { dataset: { noxForm: 'search' }, elements: {} } : null }, preventDefault() {} }, project);
   html = ui.render({ project, writable: true });
   assert.match(html, /资料待核实 · 先补齐信息/);
-  assert.match(html, /T1 严格达标 <em>0<\/em>/);
-  assert.match(html, /T2 仅差 1 项 <em>0<\/em>/);
+  assert.match(html, /符合条件 <em>0<\/em>/);
+  assert.match(html, /接近要求 <em>0<\/em>/);
   assert.match(html, /待核实 <em>2<\/em>/);
   assert.match(html, /缺少受众地区分布/);
   assert.match(html, /仅解锁高潜 1 位主页/);
@@ -366,7 +367,7 @@ test('Nox UI enforces probe budget early-stop, smart unlock skipping off-topic, 
   await ui.handleClick({ target: { closest: () => ({ dataset: { noxAction: 'verify_audience', noxId: 'mid_cricut' } }) }, preventDefault() {} }, project);
   html = ui.render({ project, writable: true });
   assert.match(html, /已核验受众分布/);
-  assert.match(html, /T2 仅差 1 项 <em>1<\/em>/);
+  assert.match(html, /接近要求 <em>1<\/em>/);
   assert.match(html, /58\.6%/);
   assert.match(html, /本轮探底 4 \/ 5 分/);
 

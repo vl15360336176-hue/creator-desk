@@ -79,7 +79,10 @@ test('the result list, pending filter and drawer expose gaps without claiming fu
   const click = data => ui.handleClick({ target: { closest: () => ({ dataset: data }) } }, project);
   let html = ui.render({ project, writable: true });
   assert.match(html, /data-nox-tier="pending"[^>]*>待核实 <em>1<\/em>/);
-  assert.match(html, /缺少粉丝数/);
+  assert.match(html, /aria-pressed="true"[^>]+data-nox-tier="T1"/);
+  assert.doesNotMatch(html, /Unknown creator/);
+  await click({ noxAction: 'set_tier_filter', noxTier: 'all' });
+  assert.match(ui.render({ project, writable: true }), /缺少粉丝数/);
   await click({ noxAction: 'set_tier_filter', noxTier: 'pending' });
   html = ui.render({ project, writable: true });
   assert.match(html, /Unknown creator/);

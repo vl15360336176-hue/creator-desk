@@ -1,3 +1,4 @@
+import { parseDurationSeconds } from './shared/evaluator-math.mjs';
 import { esc } from './shared/html.mjs';
 import { agentCollaboration, createAgentDrawer } from './agent-collaboration.mjs?v=ui3';
 import { screeningErrorMessage } from './screening-errors.mjs?v=feishu1';
@@ -5,7 +6,7 @@ import { parseYouTubeList, parseYouTubeInput } from './screening-input.mjs';
 import { renderScreeningResults, candidateFreshness, needsGapAcknowledgement } from './screening-results.mjs?v=ui3';
 import { hardFilterFields, readHardFilters, hardFiltersError, hardFilterSummary, filterProgress, discoveryMetrics, handleFilterClick, handleFilterKeydown, captureFilterViews, restoreFilterViews } from './screening-criteria.mjs?v=ui3';
 import { formatTaskTime, connectionPresentation } from './screening-presentation.mjs?v=feishu1';
-import { createNoxSearchUI } from './nox-search.mjs?v=default-nox-20261208';
+import { createNoxSearchUI } from './nox-search.mjs?v=desk-2';
 const text = value => value == null ? '未知' : esc(value);
 const stages = {
   collect: '未处理',
@@ -69,13 +70,25 @@ export function screeningForm(project,{sourceType='manual',draft={},limits={},di
   const discover=sourceType==='discover';
   return `<form class="screening-form" data-screening-form="create"><label>${discover?'产品与合作 Brief':'本次项目 brief'}<textarea name="brief_override" ${pending?'disabled':''} required maxlength="5000" rows="4" placeholder="例如：为便携音箱寻找英语户外评测达人，重点看露营场景和产品实测内容。">${esc(draft.brief_override??'')}</textarea></label>${discover?`<label class="discovery-target">深筛人数上限（1–${esc(limits.maxCandidates??50)} 位）<input name="targetCount" ${pending?'disabled':''} type="number" required min="1" max="${esc(limits.maxCandidates??50)}" step="1" value="${esc(draft.targetCount??limits.defaultTargetCount??20)}"></label>`:`<label>YouTube 链接或 @handle<textarea name="input_text" ${pending?'disabled':''} required maxlength="300000" rows="6" placeholder="每行一个频道、视频链接或 @handle（最多 1,000 行）">${esc(draft.input_text)}</textarea></label>`}<button class="primary" type="submit" ${disabled?'disabled':''}>${discover?'生成找人方案':'建立任务并整理标准'}</button></form>`;
 }
+const evidenceDate = new Intl.DateTimeFormat('zh-CN', {
+  year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Shanghai', hourCycle:'h23',
+});
+function evidenceTime(value) {
+  if (!Number.isFinite(Date.parse(value))) return text(value);
+  return `<time datetime="${esc(value)}" title="北京时间">${evidenceDate.format(new Date(value))}</time>`;
+}
+function evidenceDuration(value) {
+  const seconds = parseDurationSeconds(value);
+  return seconds == null ? text(value) : Math.floor(seconds / 60) + '分' + Math.floor(seconds % 60) + '秒';
+}
+const countText = value => typeof value === 'number' ? value.toLocaleString('zh-CN') : text(value);
 function evidence(c, run, events) {
   if(candidateFreshness(c)==='expired')return `<div class="screening-evidence"><h4>资料与依据</h4><p class="notice">资料已过期，不再展示旧原文、引用或建议。请用原标识新建筛选。</p><p>原标识：${esc((c.body?.inputAliases??[c.input_key]).join(' / '))}</p></div>`;
   const b = c.body || {},
     docs = b.evidence?.docs || [],
     v = b.evidence?.views || {},
     expired = c.stage === 'expired';
-  return `<div class="screening-evidence"><h4>资料与依据</h4>${expired ? '<p class="notice">资料已过期，仅保留摘要和历史来源。请从原标识新建筛选。</p>' : `<p>订阅数：${text(b.channel?.subscribers)} · 频道自设地区：${text(b.channel?.declaredCountry)}</p><p>当前样本 ${text(v.sampleSize)} 条 · 平均播放 ${text(v.mean)} · 中位数 ${text(v.median)} · 最高单条占比 ${v.maxShare == null ? '未知' : esc((v.maxShare * 100).toFixed(1)) + '%'}</p><p>初始样本 ${text(b.initialSnapshot?.videos?.length ?? 10)} 条 / 当前 ${text(b.videos?.length)} 条</p><p>采集：${text(b.fetchedAt)} · 有效至：${text(b.expiresAt)}</p><p>频道描述裁剪：${b.channel?.descriptionTruncated ? '是' : '否或未报告'}</p><div class="screening-table"><table><thead><tr><th>视频 / 日期</th><th>时长</th><th>播放</th><th>赞</th><th>评论</th><th>描述裁剪</th></tr></thead><tbody>${(b.videos || []).map(v => `<tr><td>${source('https://www.youtube.com/watch?v=' + encodeURIComponent(v.id), v.title, run.mode === 'demo')}<br>${text(v.publishedAt)}</td><td>${text(v.duration)}</td><td>${text(v.views)}</td><td>${text(v.likes)}</td><td>${text(v.comments)}</td><td>${v.descriptionTruncated ? '是' : '否或未报告'}</td></tr>`).join('')}</tbody></table></div>`}<p>原标识：${esc((b.inputAliases || [c.input_key]).join(' / '))}</p>${docs.map(d => `<details><summary>${source(d.url, d.id, run.mode === 'demo')}</summary><p class="screening-pre">${esc(d.text)}</p></details>`).join('')}<h4>资料研究</h4>${list(b.research?.notes)}<p>缺失事项</p>${list([...(b.research?.missing || []), ...(b.assessment?.missing || [])])}<h4>匹配依据</h4><p>${esc(b.assessment?.reason)}</p>${citations(b.assessment?.evidence, docs, run.mode === 'demo')}<h4>审查</h4><p>${esc(b.review?.action)} · ${esc(b.review?.reason)}</p>${list(b.review?.requests)}${citations(b.review?.evidence, docs, run.mode === 'demo')}<p>${esc(b.stopReason)}</p><h4>步骤记录（按时间顺序）</h4>${eventRows(events || [])}</div>`;
+  return `<div class="screening-evidence"><h4>资料与依据</h4>${expired ? '<p class="notice">资料已过期，仅保留摘要和历史来源。请从原标识新建筛选。</p>' : `<p>订阅数：${countText(b.channel?.subscribers)} · 频道自设地区：${text(b.channel?.declaredCountry)}</p><p>当前样本 ${text(v.sampleSize)} 条 · 平均播放 ${countText(v.mean)} · 中位数 ${countText(v.median)} · 最高单条占比 ${v.maxShare == null ? '未知' : esc((v.maxShare * 100).toFixed(1)) + '%'}</p><p>初始样本 ${text(b.initialSnapshot?.videos?.length ?? 10)} 条 / 当前 ${text(b.videos?.length)} 条</p><p>采集于 ${evidenceTime(b.fetchedAt)} · 有效至 ${evidenceTime(b.expiresAt)}（北京时间）</p><p>频道描述裁剪：${b.channel?.descriptionTruncated ? '是' : '否或未报告'}</p><div class="screening-table"><table><thead><tr><th>视频 / 日期</th><th>时长</th><th>播放</th><th>赞</th><th>评论</th><th>描述裁剪</th></tr></thead><tbody>${(b.videos || []).map(v => `<tr><td>${source('https://www.youtube.com/watch?v=' + encodeURIComponent(v.id), v.title, run.mode === 'demo')}<br>${evidenceTime(v.publishedAt)}</td><td>${evidenceDuration(v.duration)}</td><td>${countText(v.views)}</td><td>${countText(v.likes)}</td><td>${countText(v.comments)}</td><td>${v.descriptionTruncated ? '是' : '否或未报告'}</td></tr>`).join('')}</tbody></table></div>`}<p>原标识：${esc((b.inputAliases || [c.input_key]).join(' / '))}</p>${docs.map(d => `<details><summary>${source(d.url, d.id, run.mode === 'demo')}</summary><p class="screening-pre">${esc(d.text)}</p></details>`).join('')}<h4>资料研究</h4>${list(b.research?.notes)}<p>缺失事项</p>${list([...(b.research?.missing || []), ...(b.assessment?.missing || [])])}<h4>匹配依据</h4><p>${esc(b.assessment?.reason)}</p>${citations(b.assessment?.evidence, docs, run.mode === 'demo')}<h4>审查</h4><p>${esc(b.review?.action)} · ${esc(b.review?.reason)}</p>${list(b.review?.requests)}${citations(b.review?.evidence, docs, run.mode === 'demo')}<p>${esc(b.stopReason)}</p><h4>步骤记录（按时间顺序）</h4>${eventRows(events || [])}</div>`;
 }
 function eventRows(events) {
   return `<ol class="screening-events">${[...events].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id))).map(e => {
@@ -94,6 +107,7 @@ export function screeningResults(run,options={}) {
 }
 export function createScreeningUI({
   getProject,
+  getData,
   getRole,
   api,
   refreshCRM,
@@ -326,6 +340,7 @@ export function createScreeningUI({
     return `<section class="panel discovery-progress"><h2>${d.phase==='empty'?'暂时没有可进入深筛的达人':d.phase==='completed'?'找人已完成':'搜索与核验进度'}</h2>${discoveryMetrics(d)}${filterProgress(d.filtering,{candidates:run.candidates,viewKey:'page-'+run.id})}${d.errorCode?`<p class="notice">${esc(screeningErrorMessage(d.errorCode))}</p>`:''}${d.phase==='empty'?'<p>可在剩余搜索预算内调整搜索词。</p>':''}${actions.length&&writable()?`<div class="discovery-recovery">${d.recovery.requiresUnknownConfirmation?`<label><input type="checkbox" data-screening-check="discovery" ${checks.get('discovery')?'checked':''}>我理解上次搜索可能已经消耗配额，继续搜索会占用新的预约</label>`:''}${d.recovery.requiresQuerySelection?`<fieldset><legend>选择继续执行的搜索词（最多 ${text(calls.remaining)} 条）</legend>${(d.queries??[]).filter(q=>q.status==='pending').map(q=>`<label><input type="checkbox" data-discovery-query="${esc(q.id)}" ${recoveryQueries.has(q.id)?'checked':''}>${esc(q.spec?.q)}</label>`).join('')}<p data-discovery-selection>已选择 ${recoveryQueries.size} 条</p></fieldset>`:''}<div class="screening-actions">${actions.map(a=>button(labels[a]??a,'resolve_'+a,'',busy||!connection?.youtubeConfigured||!connection?.modelConfigured||a==='retry'&&(d.recovery.requiresUnknownConfirmation&&!checks.get('discovery')||d.recovery.requiresQuerySelection&&(!recoveryQueries.size||recoveryQueries.size>calls.remaining)))).join('')}</div></div>`:''}${d.dataExpired||d.phase==='empty'&&!calls.remaining?button('新建找人任务','new','',busy):''}</section>`;
   }
   const noxUI = createNoxSearchUI({
+    getData,
     api,
     refreshCRM,
     toast,
@@ -337,7 +352,7 @@ export function createScreeningUI({
     const service=connectionPresentation(connection,run,error);
     const missing = [...new Set([...requiredProviders, ...(connection && sourceType !== 'nox' ? [!connection.youtubeConfigured && 'youtube', !connection.modelConfigured && 'deepseek'].filter(Boolean) : [])])];
     const connect = write && missing.length ? `<div class="notice" role="status">先连接本次任务需要的服务。<div class="actions">${missing.filter(p=>['youtube','deepseek','nox'].includes(p)).map(p=>`<button type="button" data-integration-open="${p}">连接我的 ${{youtube:'YouTube',deepseek:'DeepSeek',nox:'聚星'}[p]}</button>`).join('')}</div></div>` : '';
-    const creation=write&&!run?`<section class="panel discovery-create"><div class="screening-mode" role="group" aria-label="找人方式"><button type="button" data-screening-action="source_nox" aria-pressed="${sourceType==='nox'}" ${busy?'disabled':''}>聚星多平台找人</button><button type="button" data-screening-action="source_discover" aria-pressed="${sourceType==='discover'}" ${busy?'disabled':''}>YouTube AI 主动找人</button></div>${sourceType==='nox'?noxUI.render({project:p,writable:write}):`${screeningForm(p,{sourceType,draft:draft??{},limits:connection?.discovery,disabled:busy||!creationReady(),pending:busy})}<div role="status">${validation}</div>`}</section>`:'';
+    const creation=write&&!run?`<section class="panel discovery-create ${sourceType==='nox'?'is-nox':''}"><div class="screening-mode" role="group" aria-label="找人方式"><button type="button" data-screening-action="source_nox" aria-pressed="${sourceType==='nox'}" ${busy?'disabled':''}>聚星多平台找人</button><button type="button" data-screening-action="source_discover" aria-pressed="${sourceType==='discover'}" ${busy?'disabled':''}>YouTube AI 主动找人</button></div>${sourceType==='nox'?noxUI.render({project:p,writable:write}):`${screeningForm(p,{sourceType,draft:draft??{},limits:connection?.discovery,disabled:busy||!creationReady(),pending:busy})}<div role="status">${validation}</div>`}</section>`:'';
     const controls=run?`<section class="panel screening-controls${run.status==='complete'?' screening-controls--complete':''}"><div class="screening-actions">${button('查看协作记录','agent_task')}${button('返回新建任务','new','',busy)}${button('刷新当前任务','reload','',busy)}${write&&processing()?button(auto?'本页正在处理':'继续处理','continue','',busy||auto||run.hasActiveStep||!!confirmation)+button('暂停','pause'):write&&run.status==='paused'&&(!discover||!locked||run.discovery?.phase==='completed')?button('继续处理','resume','',busy||!!confirmation):''}${write&&run.status==='batch_complete'&&run.active_until<(run.total??run.input_count)?button('确认开放下一批（最多20个）','next_batch','',busy||!!confirmation):''}</div>${write&&!locked?`${run.settings?.plan_error?`<p class="notice">标准整理未完成：${esc(screeningErrorMessage(run.settings.plan_error))}。可手动填写${discover?'标准和搜索方案':'标准'}。</p>`:''}${run.settings?.plan_error==='MODEL_OUTCOME_UNKNOWN'?`<label><input type="checkbox" data-screening-check="planner" ${checks.get('planner')?'checked':''}>我确认上次请求可能已计费，允许恢复后重新整理标准</label>`:''}${button('整理 / 重试标准（会调用模型）','plan','',busy||(run.planner_calls??0)>=2)}${proposalForm()}`:write&&discover&&run.discovery?.phase==='empty'?discoveryForm():''}${locked&&run.rubric?`<details class="screening-confirmed"><summary>本次已确认标准（版本 ${text(run.rubric_version)}）</summary>${Object.entries(rubricLabels).map(([k,label])=>`<p>${label}：${esc(Array.isArray(run.rubric[k])?run.rubric[k].join('；'):run.rubric[k])||'未指定'}</p>`).join('')}${hardFilterSummary(run.rubric.hard_filters)}</details>`:''}</section>`:'';
     return `<div class="screening-page">${embedded?`<div class="screening-project-context"><span>${esc(p.name)}</span><a href="#project/${encodeURIComponent(p.id)}">查看本项目</a></div>`:`<div class="heading"><div><h1>YouTube 初筛</h1><p class="sub">${esc(p.name)}</p></div><a href="#project/${encodeURIComponent(p.id)}">返回本项目</a></div>`}${!write?'<p class="notice">仅查看：可浏览已有任务，项目负责人或管理员可操作。</p>':''}${error?`<p class="notice" role="alert" tabindex="-1">${esc(error)}</p>`:''}${connect}${creation}${run?discoveryProgress()+controls:''}${run&&(!discover||run.candidates?.length||run.discovery?.phase==='completed')?`${screeningResults(run,{sort:resultSort,readOnly:!write,busy,focusCandidate:focusedCandidate,listNotice})}<div class="screening-actions">${run.offset?button('上一页','previous','',busy):''}${run.nextOffset!=null?button('下一页','next','',busy):''}</div>`:''}<details class="panel screening-connection" ${service.open?'open':''}><summary><span>连接状态与处理范围</span><span class="connection-status" data-tone="${service.tone}"><span class="connection-dot" aria-hidden="true"></span>${esc(service.label)}${service.tone==='success'&&connection?.modelName?` · ${esc(connection.modelName)}`:''}</span></summary>${service.code?`<p class="notice error">${esc(screeningErrorMessage(service.code))}</p>`:''}<p role="status">${connection?connection.youtubeConfigured&&connection.modelConfigured?'YouTube 与 DeepSeek 服务已配置':'真实筛选暂不能开始：YouTube 或模型服务尚未配置。':'正在检查连接配置'}</p>${connection&&!connection.discovery&&sourceType==='discover'?'<p class="notice">当前服务暂不支持 YouTube 主动找人，请刷新连接状态或使用聚星多平台找人。</p>':''}<p>当前模型：${text(connection?.modelName)} · 每批最多 ${text(connection?.batchSize??20)} 位</p>${write?button('查看合成流程样例','demo','',busy):''}</details><details class="panel screening-history"><summary>已有任务（${items.length}）</summary><div class="screening-actions">${items.map(i=>button(`${i.mode==='demo'?'合成样例 / ':''}${statuses[i.status]||i.status} · ${formatTaskTime(i.created_at)}`,'select',i.id,busy,i.created_at||'时间未记录')).join('')||'<p>暂无任务</p>'}${button('刷新任务列表','list','',busy)}</div></details></div>`;
   }
@@ -1034,6 +1049,9 @@ export function createScreeningUI({
     render,
     afterRender,
     refreshConnections,
+    summary:noxUI.summary,
+    selectBest:noxUI.selectBest,
+    syncCRM:noxUI.syncCRM,
     leave
   };
 }

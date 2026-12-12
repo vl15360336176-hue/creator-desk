@@ -1,3 +1,4 @@
+import {icon,initial,chip,conflict,compact,distribution} from './desk-ui.mjs';
 import { esc } from './shared/html.mjs';
 import {
   DEFAULT_PROBE_BUDGET,
@@ -44,9 +45,7 @@ const PLATFORM_META = {
   },
 };
 
-const ICON_SEARCH = '<svg class="nox-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const ICON_SPARK = '<svg class="nox-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>';
-const ICON_SLIDERS = '<svg class="nox-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
 const ICON_LINK = '<svg class="nox-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>';
 const ICON_LOCK = '<svg class="nox-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const ICON_REFRESH = '<svg class="nox-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-2L20 8M4 16l2.3 3A7 7 0 0 0 18 17"/></svg>';
@@ -125,7 +124,7 @@ function defaultLookalikeForm() {
   };
 }
 
-export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, onRepaint, fetcher = (...args) => fetch(...args) }) {
+export function createNoxSearchUI({ api, getData=()=>null, refreshCRM, toast, onSendToScreening, onRepaint, fetcher = (...args) => fetch(...args) }) {
   let status = null;
   let statusLoading = false;
   let statusError = '';
@@ -157,6 +156,9 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
   const projectBaselines = new Map();
   const projectActiveFallbacks = new Map();
   const projectTierFilters = new Map();
+  const mobileFilters = new Set();
+  const expanded = new Map();
+  const sorts = new Map();
   const selectedIds = new Map();
   const rejectedMaps = new Map();
   // Paid public details live only in this page session; CRM permissions are never cached here.
@@ -402,16 +404,29 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     }
   }
 
-  function countAdvancedFilters(f) {
-    let n = 0;
-    if (f.country !== '不限') n++;
-    if (f.followerLanguage !== '不限') n++;
-    if (f.gender !== '不限') n++;
-    if (f.viewPerFollowersMin) n++;
-    if (f.keywordMatch === 'all') n++;
-    return n;
+  // Copy CRM changes into cached search results without reissuing a paid search.
+  function syncCRM(data) {
+    if (!projectResults.size) return;
+    const creators = new Map(data.creators.map(person => [person.id, person]));
+    for (const [projectId, result] of projectResults) {
+      const inProject = new Set(data.links.filter(link => link.project_id === projectId && !link.archived_at).map(link => link.creator_id));
+      for (const item of result.items) {
+        const id = item.crmMatch?.id;
+        const person = creators.get(id);
+        if (!person) continue;
+        item.crmMatch = { ...item.crmMatch, name:person.name, doNotContact:!!person.do_not_contact, inProject:inProject.has(id) };
+        if (person.do_not_contact) getSelection(projectId).delete(item.noxId);
+      }
+    }
   }
-
+  function summary(id){
+    const result=projectResults.get(id);
+    return result?distribution(result.items,result.baseline):null;
+  }
+  function selectBest(id){
+    projectTierFilters.set(id, summary(id)?.[0]?'T1':'all');
+    expanded.delete(id);
+  }
   function budgetPillMarkup(project, writable) {
     const b = getBudget(project.id);
     const pct = b.cap > 0 ? Math.min(100, Math.round((b.spent / b.cap) * 100)) : 0;
@@ -469,8 +484,6 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     const f = getForm(project.id);
     const lf = getLookalikeForm(project.id);
     const activePlatform = mode === 'lookalikes' ? lf.targetPlatform : f.platform;
-    const plannerOpen = isPlannerOpen(project.id);
-    const hasPlan = Boolean(projectPlans.get(project.id));
 
     return `<div class="nox-command-bar">
       <div class="nox-command-left">
@@ -486,9 +499,8 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
         </div>
       </div>
       <div class="nox-command-right">
-        ${mode === 'search' && writable ? `<button type="button" class="nox-ai-toggle ${plannerOpen ? 'is-open' : ''}" data-nox-action="toggle_planner">${ICON_SPARK}<span>${hasPlan ? 'AI 方案' : 'AI 拆需求'}</span><em class="nox-free-tag">0分</em></button>` : ''}
         ${budgetPillMarkup(project, writable)}
-        ${statusPillMarkup()}
+        <details class="desk-credits"><summary>额度明细</summary>${statusPillMarkup()}</details>
       </div>
     </div>`;
   }
@@ -558,51 +570,48 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     </section>`;
   }
 
-  function searchRibbonMarkup(project, writable) {
-    const f = getForm(project.id);
-    const busyAll = searching || loadingMore || planning;
-    const canSubmit = writable && status?.connected && !busyAll;
-    const moreOpen = Boolean(projectMoreOpen.get(project.id));
-    const advCount = countAdvancedFilters(f);
-
-    return `${plannerMarkup(project, writable)}
-    <form class="nox-ribbon-form" data-nox-form="search">
-      <div class="nox-search-bar">
-        <input type="hidden" name="platform" value="${esc(f.platform)}">
-        <div class="nox-search-input-wrap">
-          ${ICON_SEARCH}
-          <input name="keywords" required maxlength="300" value="${esc(f.keywords)}" placeholder="输入目标市场关键词，逗号分隔（如 grwm makeup, everyday makeup routine）" ${busyAll ? 'disabled' : ''}>
-        </div>
-        <div class="nox-exclude-wrap">
-          <span class="nox-field-prefix">排除</span>
-          <input name="excludeKeywords" maxlength="300" value="${esc(f.excludeKeywords)}" placeholder="cosplay, sfx, lash…" ${busyAll ? 'disabled' : ''}>
-        </div>
-        <select class="nox-count-select" name="count" aria-label="每批数量" ${busyAll ? 'disabled' : ''}>
-          <option value="5" ${f.count === '5' ? 'selected' : ''}>5 位/批</option>
-          <option value="10" ${f.count === '10' ? 'selected' : ''}>10 位/批</option>
-          <option value="20" ${f.count === '20' ? 'selected' : ''}>20 位/批</option>
-        </select>
-        <button type="submit" class="primary nox-submit-btn" ${!canSubmit ? 'disabled' : ''}>${searching ? '搜索中…' : '搜索达人'}</button>
-      </div>
-
-      <div class="nox-filter-strip">
-        <label class="nox-pill-field ${f.followerCountry !== '不限' ? 'is-set' : ''}">
+  function searchRibbonMarkup(project,writable){
+    const f=getForm(project.id);
+    const busyAll=searching||loadingMore||planning;
+    const lock=busyAll?'disabled':'';
+    const plan=projectPlans.get(project.id);
+    const lane=plan?.plan.lanes[plan.activeLaneIndex];
+    const moreOpen=projectMoreOpen.get(project.id);
+    const keywords=f.keywords.split(/[,，、\n]/).map(s=>s.trim()).filter(Boolean);
+    const estimate=estimateActionCredits('search',{count:f.count,status});
+    const collapsible=projectResults.has(project.id);
+    const showFilters=!collapsible||mobileFilters.has(project.id);
+    return `<div class="desk-rail panel ${showFilters?'':'compact-filters'}">
+      ${collapsible?`<button class="plain mobile-filter-toggle between" type="button" data-nox-action="toggle_mobile_filters" aria-expanded="${showFilters}"><span class="tight">${icon('filter',17)}筛选条件与 AI 方案</span>${showFilters?'收起':'展开'}</button>`:''}
+      <div class="between filtertitle"><h2 class="tight">${icon('filter',17)}筛选条件</h2>
+       <button type="button" class="link" data-nox-action="reset_form" ${lock}>重置</button></div>
+      ${writable?`<button class="aischeme nox-ai-toggle" type="button" data-nox-action="toggle_planner" aria-expanded="${isPlannerOpen(project.id)}">
+       <span class="between"><b class="tight">${icon('star')}AI 寻源方案</b>${icon('right')}</span>
+       <span class="schemeval">${esc(lane?.label||'输入合作需求，生成关键词')}</span></button>`:''}
+      <form data-nox-form="search" class="desk-conditions">
+       <label>平台<select name="platform" ${lock}>${optionList(PLATFORMS,f.platform)}</select></label>
+       <label>频道地区<select name="country" ${lock}>${optionList(COUNTRIES,f.country)}</select></label>
+       <div><span>粉丝数</span><div class="range">
+        <input type="number" name="followerMin" aria-label="最低粉丝数" min="0" max="1000000000" value="${esc(f.followerMin)}" placeholder="下限" ${lock}>–
+        <input type="number" name="followerMax" aria-label="最高粉丝数" min="0" max="1000000000" value="${esc(f.followerMax)}" placeholder="上限" ${lock}>
+       </div></div>
+       <label>近 10 条视频最低均播量<input name="avgViewMin" type="number" min="0" max="1000000000" value="${esc(f.avgViewMin)}" placeholder="不限" ${lock}></label>
+       <div><span>内容关键词</span>
+        ${keywords.length?`<div class="keywords">${keywords.map((k,i)=>`<button type="button" data-nox-action="remove_term" data-term="${i}" ${lock} aria-label="移除 ${esc(k)}">${esc(k)} ${icon('plus',13)}</button>`).join('')}
+         <button type="button" data-nox-action="edit_terms" aria-label="编辑关键词" ${lock}>${icon('edit',14)}</button></div>`:''}
+        <input name="keywords" aria-label="内容关键词，多个关键词用逗号分隔" maxlength="300" value="${esc(f.keywords)}" placeholder="输入关键词，用逗号分隔" ${keywords.length?'hidden':''} ${lock}>
+       </div>
+       <button type="button" class="morefilter between" data-nox-action="toggle_more" aria-expanded="${!!moreOpen}">更多筛选条件${icon('down',15)}</button>
+       <div class="nox-more-popover"${moreOpen?'':' hidden'}>
+        <label>排除词<input name="excludeKeywords" maxlength="300" value="${esc(f.excludeKeywords)}" placeholder="cosplay, sfx…" ${lock}></label>
+        <label>每批数量<select name="count" ${lock}>${pairOptions([['5','5 位'],['10','10 位'],['20','20 位']],f.count)}</select></label>
+                <label class="nox-pill-field ${f.followerCountry !== '不限' ? 'is-set' : ''}">
           <span>受众国</span>
           <select name="followerCountry" ${busyAll ? 'disabled' : ''}>${optionList(COUNTRIES, f.followerCountry)}</select>
         </label>
         <label class="nox-pill-field ${f.followerFemalePctMin ? 'is-set' : ''}">
           <span>女性≥</span>
           <input name="followerFemalePctMin" type="number" min="1" max="100" step="1" value="${esc(f.followerFemalePctMin)}" placeholder="%" ${busyAll ? 'disabled' : ''}>
-        </label>
-        <div class="nox-pill-range ${f.followerMin || f.followerMax ? 'is-set' : ''}">
-          <span>粉丝</span>
-          <input name="followerMin" type="number" min="0" max="1000000000" step="1" value="${esc(f.followerMin)}" placeholder="下限" ${busyAll ? 'disabled' : ''}>
-          <em>–</em>
-          <input name="followerMax" type="number" min="0" max="1000000000" step="1" value="${esc(f.followerMax)}" placeholder="上限" ${busyAll ? 'disabled' : ''}>
-        </div>
-        <label class="nox-pill-field ${f.avgViewMin ? 'is-set' : ''}">
-          <span>均播≥</span>
-          <input name="avgViewMin" type="number" min="0" max="1000000000" step="1" value="${esc(f.avgViewMin)}" placeholder="不限" ${busyAll ? 'disabled' : ''}>
         </label>
         <label class="nox-pill-field ${f.publishedWithinDays !== '不限' ? 'is-set' : ''}">
           <span>活跃</span>
@@ -641,15 +650,6 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
           <input type="checkbox" name="hasEmail" ${f.hasEmail ? 'checked' : ''} ${busyAll ? 'disabled' : ''}>
           <span>有邮箱</span>
         </label>
-        <button type="button" class="nox-more-btn ${moreOpen || advCount > 0 ? 'is-set' : ''}" data-nox-action="toggle_more">
-          ${ICON_SLIDERS}<span>更多${advCount ? ` (${advCount})` : ''}</span>
-        </button>
-      </div>
-
-      ${moreOpen ? `<div class="nox-more-popover">
-        <label>创作者所在国
-          <select name="country" ${busyAll ? 'disabled' : ''}>${optionList(COUNTRIES, f.country)}</select>
-        </label>
         <label>受众语言
           <select name="followerLanguage" ${busyAll ? 'disabled' : ''}>${optionList(LANGUAGES, f.followerLanguage)}</select>
         </label>
@@ -669,10 +669,13 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
             <option value="all" ${f.keywordMatch === 'all' ? 'selected' : ''}>必须全部匹配</option>
           </select>
         </label>
-      </div>` : ''}
-    </form>`;
-  }
 
+       </div>
+       <div class="searchaction"><button type="submit" class="primary nox-submit-btn" ${writable&&status?.connected&&!busyAll?'':'disabled'}>${icon('search')}${searching?'搜索中…':projectResults.has(project.id)?'重新搜索':'搜索达人'}</button>
+       <div>${status?.connected?`预计消耗 ${esc(formatNum(estimate))} 积分`:'请先检查聚星连接'}</div></div>
+      </form>
+    </div>`;
+  }
   function lookalikesRibbonMarkup(project, writable) {
     const lf = getLookalikeForm(project.id);
     const busyAll = searching || loadingMore;
@@ -864,14 +867,14 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     if (!res) {
       return `<div class="nox-empty-stage">
         <div class="nox-empty-card">
-          <span class="nox-empty-kicker">01 · 先拆纪律再探底</span>
-          <h4>粘贴 Brief，让 DeepSeek 自动拆出 L0 红线 / L1 降级阶梯</h4>
-          <p>0 聚星积分生成本地语赛道词、排除词与有序放宽方案；默认 15 分探底上限，池子窄时自动早停不乱烧额度。</p>
+          <span class="nox-empty-kicker">01 · 确认筛选标准</span>
+          <h4>输入合作需求，区分硬性条件和可放宽条件</h4>
+          <p>生成关键词与排除词不扣聚星积分。本轮默认上限为 15 分，预计超过上限时会暂停搜索。</p>
         </div>
         <div class="nox-empty-card">
           <span class="nox-empty-kicker">02 · 标杆扩量</span>
           <h4>客户给了参考博主？切到「标杆找相似」</h4>
-          <p>直接粘贴任意 YouTube / Instagram / TikTok 标杆链接，跨平台扩出同调性达人，冷启动准度远高于搜泛词。</p>
+          <p>粘贴 YouTube、Instagram 或 TikTok 达人链接，选择目标平台后查找相似账号。</p>
         </div>
       </div>`;
     }
@@ -902,131 +905,99 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     if (typeof res.total === 'number') metaParts.push(`匹配池约 ${formatNum(res.total)} 位`);
     if (typeof res.credits?.used === 'number') metaParts.push(`本次消耗 ${formatNum(res.credits.used)} 分`);
 
-    const rows = visibleItems.map(c => {
+    const sort=sorts.get(project.id)||'recommended';
+    if(sort!=='recommended')visibleItems.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1));
+    const data=getData();
+    const rows = visibleItems.map((c,index) => {
       const meta = PLATFORM_META[c.platform] || PLATFORM_META.YouTube;
       const locked = needsProfileUnlock(c);
       const isRejected = rejected.has(c.noxId);
       const rejectReason = rejected.get(c.noxId) || '';
       const match = c.crmMatch;
-      const vf = formatVf(c.avgViews, c.followers);
-      const tags = c.niche ? c.niche.split(' · ').filter(Boolean).slice(0, 3) : [];
-      const erPct = typeof c.engagementRate === 'number' ? (c.engagementRate <= 1 ? c.engagementRate * 100 : c.engagementRate) : null;
       const busyCard = joiningId === c.noxId;
       const busyUnlock = unlockingId === c.noxId;
       const tierInfo = tieredMap.get(c.noxId);
-      const aud = c.audience;
-
-      const statusBadge = match?.doNotContact
-        ? '<span class="badge danger">不再联系</span>'
-        : match?.inProject
-          ? '<span class="badge">已在本项目</span>'
-          : match
-            ? `<a class="badge neutral" href="#creator/${encodeURIComponent(match.id)}?project=${encodeURIComponent(project.id)}">已有共享档案</a>`
-            : locked
-              ? '<span class="nox-lock-tag">待解锁</span>'
-              : '<span class="nox-fresh-tag">未入库</span>';
-
+      const risk = data&&match&&conflict(data,match.id);
+      const others=data&&match&&data.links.some(l=>l.creator_id===match.id&&l.project_id!==project.id&&l.status!=='未合作');
+      const statusBadge=match?.doNotContact?chip('不再联系','red'):risk?.confirmed?chip('同档期合作','amber','warn'):
+        match?.inProject?chip('已在本项目','purple'):others?chip('其他项目跟进中'):match?chip('已有档案'):chip('未入库');
       let primaryBtn = '';
       if (locked && writable) {
         primaryBtn = `<button type="button" class="${tierInfo?.recommendUnlock === false ? '' : 'primary '}nox-row-btn" data-nox-action="unlock_profile" data-nox-id="${esc(c.noxId)}" ${busyUnlock || bulkUnlocking || searching ? 'disabled' : ''}>${busyUnlock ? '解锁中…' : `解锁真名与主页${esc(priceHint)}`}</button>`;
       } else if (match?.doNotContact || match?.inProject) {
-        primaryBtn = `<a class="nox-row-link-btn" href="#creator/${encodeURIComponent(match.id)}?project=${encodeURIComponent(project.id)}">查看档案</a>`;
+        primaryBtn = `<button type="button" class="sm primary" data-detail="${esc(match.id)}">查看档案 ${icon('arrow')}</button>`;
       } else if (writable && (c.profileUrl || c.handle)) {
         primaryBtn = `<button type="button" class="primary nox-row-btn" data-nox-action="join" data-nox-id="${esc(c.noxId)}" ${busyCard || searching ? 'disabled' : ''}>${busyCard ? '加入中…' : match ? '关联项目' : '直接加入本项目'}</button>`;
       }
 
-      return `<tr class="nox-row is-tier-${esc(tierInfo?.tier || 'T1')} ${isRejected ? 'is-rejected' : ''} ${projectDrawerId.get(project.id) === c.noxId ? 'is-inspecting' : ''}" data-nox-creator="${esc(c.noxId)}">
-        <td class="nox-col-creator">
-          <div class="nox-creator-cell">
-            <button type="button" class="nox-avatar ${meta.cls}" data-nox-action="open_drawer" data-nox-id="${esc(c.noxId)}" title="查看详情">
-              <span>${esc(initialsFor(c))}</span>
-              <i class="nox-plat-dot ${meta.cls}">${meta.icon}</i>
-            </button>
-            <div class="nox-creator-info">
-              <div class="nox-creator-topline">
-                <button type="button" class="nox-creator-name" data-nox-action="open_drawer" data-nox-id="${esc(c.noxId)}">${esc(c.name)}</button>
-                ${tierBadgeMarkup(tierInfo)}
-                ${c.handle ? `<span class="nox-handle">@${esc(c.handle.replace(/^@/, ''))}</span>` : ''}
-                ${c.profileUrl ? `<a class="nox-ext-link" href="${esc(c.profileUrl)}" target="_blank" rel="noopener noreferrer" title="打开达人主页">打开达人主页 ↗</a>` : ''}
-              </div>
-              ${tierInfo?.misses?.length || tierInfo?.missing?.length ? `<div class="nox-miss-pills">${[...tierInfo.misses, ...tierInfo.missing].map(m => `<span class="is-${esc(m.severity || 'pending')}">${esc(m.label)}</span>`).join('')}</div>` : ''}
-              ${tags.length ? `<div class="nox-tag-pills">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-              ${c.bio ? `<p class="nox-row-bio">${esc(c.bio)}</p>` : ''}
-              ${isRejected ? `<div class="nox-inline-reject"><input type="text" maxlength="140" data-nox-reject-reason="${esc(c.noxId)}" value="${esc(rejectReason)}" placeholder="不对口原因（如：偏特效妆 / 滤镜太重）…"></div>` : ''}
-            </div>
-          </div>
-        </td>
-        <td class="nox-col-num" title="${esc(formatNum(c.followers))}">
-          <strong>${esc(formatCompact(c.followers))}</strong>
-        </td>
-        <td class="nox-col-num" title="${esc(formatNum(c.avgViews))}">
-          <strong>${esc(formatCompact(c.avgViews))}</strong>
-          ${vf ? `<span class="nox-vf-sub">V/F ${esc(vf)}</span>` : ''}
-        </td>
-        <td class="nox-col-num">
-          <span class="nox-er-pill ${erPct !== null && erPct >= 3 ? 'is-high' : ''}">${esc(formatRate(c.engagementRate))}</span>
-        </td>
-        <td class="nox-col-geo">
-          <span>${esc(c.country || '未知')}</span>
-          ${aud?.topCountryCode ? `<span class="nox-aud-chip">受众 ${esc(aud.topCountryCode)} ${esc(aud.topPct)}%</span>` : ''}
-          ${c.hasEmail === true ? '<span class="nox-email-chip">邮箱</span>' : ''}
-        </td>
-        <td class="nox-col-status">${statusBadge}</td>
-        <td class="nox-col-actions">
-          <div class="nox-row-actions">
-            ${primaryBtn}
-            ${writable && status?.connected ? `<button type="button" class="nox-row-btn" data-nox-action="seed_lookalike" data-nox-id="${esc(c.noxId)}" ${searching ? 'disabled' : ''}>找相似达人</button>` : ''}
-            <button type="button" class="nox-row-btn" data-nox-action="open_drawer" data-nox-id="${esc(c.noxId)}">详情</button>
-            ${writable ? `<button type="button" class="nox-row-btn ${isRejected ? 'nox-reject-active' : ''}" data-nox-action="toggle_reject" data-nox-id="${esc(c.noxId)}">${isRejected ? '已标不对口' : '不对口'}</button>` : ''}
-          </div>
-        </td>
-      </tr>`;
+      const open=expanded.has(project.id)?expanded.get(project.id)===c.noxId:index===0;
+      const id=esc(c.noxId);
+      const failures=[...tierInfo.misses,...tierInfo.missing].map(m=>m.label).join('，');
+      const explanation=failures||c.demoReason||c.bio||c.niche||'符合当前数值条件，请人工核对近期作品。';
+      const link=match&&data?.links.find(l=>l.creator_id===match.id&&l.project_id===project.id);
+      const next=match?.doNotContact?'已标记不再联系，请勿邀约。':
+        risk?.confirmed?`本月另有合作，先与${data.members.find(m=>m.id===risk.link.owner_id)?.name||'项目负责人'}核对档期。`:
+        others?'先核对其他项目的进展和排他条款。':locked?'核实方向后再解锁主页。':'核对频道内容，再确认档期和合作报价。';
+      const reference=c.platform==='YouTube'&&(c.handle?'@'+c.handle.replace(/^@/,''):c.profileUrl);
+      return `<article data-nox-creator="${id}" class="nox-person ${isRejected?'is-rejected':''}">
+       <div class="candidate-grid candidate">
+        <button type="button" class="ident plain" data-nox-action="open_drawer" data-nox-id="${id}">
+         ${initial(c.name)}<span><strong>${esc(c.name||'未公开名称')}</strong>
+         <span class="handle ${meta.cls}">${meta.icon}${c.handle?'@'+esc(c.handle.replace(/^@/,'')):locked?'账号待解锁':esc(c.platform)}</span></span>
+        </button>
+        <span class="number" data-label="粉丝数" title="${esc(formatNum(c.followers))}">${compact(c.followers)}</span>
+        <span class="number" data-label="平均播放" title="${esc(formatNum(c.avgViews))}">${compact(c.avgViews)}</span>
+        <span class="number" data-label="互动率">${formatRate(c.engagementRate).replace(/0%$/,'%').replace(/\.0%$/,'%')}</span>
+        <span>${isRejected?chip('已标不对口','red'):statusBadge}</span>
+        <button type="button" class="readmore plain" data-nox-action="evidence" data-nox-id="${id}" aria-expanded="${open}">${open?'收起':'查看'}依据${icon('down',15)}</button>
+       </div>
+       <div class="screen-note" ${open?'':'hidden'}>
+        <div class="notehead"><b class="tight">${icon('star')}${tierInfo.tier==='T1'?'优先复核':'筛选结果'}</b><span>${esc(explanation)}</span></div>
+        ${failures&&c.bio?`<div class="noterow"><b>达人简介</b><span>${esc(c.bio)}</span></div>`:''}
+        <div class="noterow"><b>还需确认</b><span>${match?.doNotContact?'无需继续核实':c.audience?.topCountryCode?`受众首位 ${esc(c.audience.topCountryCode)} ${esc(c.audience.topPct)}% · 档期和素材授权范围`:'受众地区占比、档期和素材授权范围'}</span></div>
+        <div class="noterow"><b>下一步</b><span>${esc(next)}</span></div>
+        ${isRejected?`<input data-nox-reject-reason="${id}" maxlength="140" value="${esc(rejectReason)}" aria-label="不对口原因" placeholder="请填写不对口原因">`:''}
+        <div class="between notefoot">
+         <div class="flx">
+          <button type="button" class="link" data-nox-action="open_drawer" data-nox-id="${id}">查看资料 ${icon('right',14)}</button>
+          ${writable&&status?.connected?`<button type="button" class="link" data-nox-action="seed_lookalike" data-nox-id="${id}" ${searching?'disabled':''}>找相似</button>`:''}
+          ${writable?`<button type="button" class="link" data-nox-action="toggle_reject" data-nox-id="${id}">${isRejected?'取消标记':'不对口'}</button>`:''}
+         </div>
+         <div class="flx">
+          ${c.profileUrl&&!data?.demo?`<a href="${esc(c.profileUrl)}" target="_blank" rel="noopener noreferrer">打开达人主页</a>`:''}
+          ${reference&&!match?.doNotContact?`<button type="button" class="sm" data-calculate="${esc(reference)}" data-link="${esc(link?.id)}">合作测算</button>`:''}
+          ${match&&!match.inProject&&!match.doNotContact?`<button type="button" class="sm" data-detail="${esc(match.id)}">查看档案</button>`:''}
+          ${primaryBtn}
+         </div>
+        </div>
+       </div>
+      </article>`;
     }).join('');
 
     const canCalibrate = writable && rejectedCount > 0 && !planning && !searching && (status?.modelConfigured !== false);
     const canNextPage = writable && res.mode === 'search' && Array.isArray(res.searchAfter) && res.searchAfter.length > 0 && res.pageNum < 10 && !loadingMore && !searching;
     const showFloatingBar = writable && rejectedCount > 0;
 
-    return `${poolHealthMarkup(project, writable, ctx, res.mode)}
-    <section class="nox-table-shell">
-      <div class="nox-table-toolbar">
-        <div class="nox-table-meta">
-          <div class="nox-tier-tabs" role="tablist" aria-label="分层筛选">
-            <button type="button" role="tab" aria-selected="${tierFilter === 'all'}" class="${tierFilter === 'all' ? 'is-active' : ''}" data-nox-action="set_tier_filter" data-nox-tier="all">全部 <em>${sortedItems.length}</em></button>
-            <button type="button" role="tab" aria-selected="${tierFilter === 'T1'}" class="is-t1 ${tierFilter === 'T1' ? 'is-active' : ''}" data-nox-action="set_tier_filter" data-nox-tier="T1">T1 严格达标 <em>${health.t1Count}</em></button>
-            <button type="button" role="tab" aria-selected="${tierFilter === 'T2'}" class="is-t2 ${tierFilter === 'T2' ? 'is-active' : ''}" data-nox-action="set_tier_filter" data-nox-tier="T2">T2 仅差 1 项 <em>${health.t2Count}</em></button>
-            ${health.pendingCount > 0 ? `<button type="button" role="tab" aria-selected="${tierFilter === 'pending'}" class="is-pending ${tierFilter === 'pending' ? 'is-active' : ''}" data-nox-action="set_tier_filter" data-nox-tier="pending">待核实 <em>${health.pendingCount}</em></button>` : ''}
-            ${health.excludedCount > 0 ? `<button type="button" role="tab" aria-selected="${tierFilter === 'excluded'}" class="is-ex ${tierFilter === 'excluded' ? 'is-active' : ''}" data-nox-action="set_tier_filter" data-nox-tier="excluded">排除/偏差 <em>${health.excludedCount}</em></button>` : ''}
-          </div>
-          ${metaParts.length ? `<span class="nox-meta-sep">${esc(metaParts.join(' · '))}</span>` : ''}
-        </div>
-        <div class="nox-table-actions">
-          ${writable && unlockTargets.length > 0 ? `<button type="button" class="nox-toolbar-btn" data-nox-action="unlock_all" ${bulkUnlocking || Boolean(unlockingId) || searching ? 'disabled' : ''}>${ICON_LOCK}<span>${bulkUnlocking ? '批量解锁中…' : esc(bulkBtnLabel)}</span></button>` : ''}
-          ${rejectedCount > 0 ? `<button type="button" class="nox-toolbar-btn is-warn" data-nox-action="calibrate_plan" ${!canCalibrate ? 'disabled' : ''}>${ICON_SPARK}<span>${planning ? '校准中…' : `按已标 ${rejectedCount} 位不对口重调方案（0 聚星积分）`}</span></button>` : ''}
-        </div>
+    const dnc=sortedItems.filter(c=>c.crmMatch?.doNotContact).length;
+    const tabs=[['all','全部',sortedItems.length],['T1','符合条件',health.t1Count],['T2','接近要求',health.t2Count],['pending','待核实',health.pendingCount],['excluded','已排除',health.excludedCount]];
+    const selected=tabs.find(([id])=>id===tierFilter);
+    return `<section class="panel results">
+      <div class="tabs between"><div class="flx" role="group" aria-label="分层筛选">
+      ${tabs.map(([key,text,n])=>`<button type="button" aria-pressed="${key===tierFilter}" class="tab plain ${key===tierFilter?'active':''}" data-nox-action="set_tier_filter" data-nox-tier="${key}">${text} <em>${n}</em></button>`).join('')}
       </div>
-
-      ${lockedAll.length > 0 ? '<div class="nox-unlock-hint">系统已按原始标准完成 0 积分免费分层与标签预筛：优先点开 T1 达人「解锁真名与主页」，或在「详情」里单点核验真实受众分布（0.6 分），避免在不对口账号上浪费额度。</div>' : ''}
-
-      ${visibleItems.length ? `<div class="nox-table-wrap">
-        <table class="nox-table">
-          <thead>
-            <tr>
-              <th>达人 · 分层结论</th>
-              <th class="nox-col-num">粉丝数</th>
-              <th class="nox-col-num">平均播放</th>
-              <th class="nox-col-num">互动率</th>
-              <th>地区 / 受众</th>
-              <th>状态</th>
-              <th class="nox-col-actions">操作</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>` : `<div class="nox-empty-notice">${sortedItems.length ? '当前分层下暂无达人，请切换「全部」或「T2 仅差 1 项」查看备选。' : '当前筛选条件没有返回达人，请直接点上方「L1 一键降级阶梯」放宽条件，或切换「标杆找相似」。'}</div>`}
-
-      ${canNextPage ? `<div class="nox-table-foot"><button type="button" data-nox-action="next_page" ${loadingMore ? 'disabled' : ''}>${loadingMore ? '正在加载下一页…' : `加载第 ${res.pageNum + 1} 页（保持当前条件）`}</button></div>` : ''}
+      <select aria-label="结果排序" data-desk-sort>${pairOptions([['recommended','推荐顺序'],['followers','粉丝数最高'],['avgViews','均播最高'],['engagementRate','互动率最高']],sort)}</select></div>
+      <div class="thead candidate-grid">${['达人','粉丝数','平均播放','互动率','团队状态','筛选依据'].map(t=>`<span>${t}</span>`).join('')}</div>
+      ${rows||`<div class="nox-empty-notice">${sortedItems.length?'此分组暂无达人，试试切换到全部。':'没有符合条件的达人，可调整条件或根据标杆找相似。'}</div>`}
+      <div class="resultsfoot between"><span class="tight">${icon('check')}${dnc?`已排除 ${dnc} 位标记为「不再联系」的达人`:esc(metaParts.join(' · '))}</span><span>${selected[1]} ${visibleItems.length} 位</span></div>
+      ${canNextPage?`<div class="nox-table-foot"><button type="button" data-nox-action="next_page">加载第 ${res.pageNum+1} 页（保持当前条件）</button></div>`:''}
     </section>
+    <div class="desk-extra">
+     ${poolHealthMarkup(project,writable,ctx,res.mode)}
+     <div class="nox-table-actions"><span class="subtle">${esc(metaParts.join(' · '))}</span>
+     ${writable&&unlockTargets.length?`<button type="button" data-nox-action="unlock_all" ${bulkUnlocking||unlockingId||searching?'disabled':''}>${bulkUnlocking?'批量解锁中…':esc(bulkBtnLabel)}</button>`:''}
+     ${rejectedCount?`<button type="button" data-nox-action="calibrate_plan" ${canCalibrate?'':'disabled'}>按已标 ${rejectedCount} 位不对口重调方案</button>`:''}
+     </div>
+    </div>
     ${showFloatingBar ? `<div class="nox-floating-bar" role="region" aria-label="批量校准">
       <div class="nox-floating-info">
         <span>已标 <strong>${rejectedCount}</strong> 位不对口</span>
@@ -1045,8 +1016,14 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
       ${budgetBlockBannerMarkup(project, writable)}
       ${writable && status?.modelConfigured === false ? '<p class="notice">AI 拆需求需要你的 DeepSeek 连接。<button type="button" data-integration-open="deepseek">连接我的 DeepSeek</button></p>' : ''}
       ${searchError ? `<p class="notice error nox-error-banner" role="alert">${esc(searchError)}</p>` : ''}
-      ${mode === 'lookalikes' ? lookalikesRibbonMarkup(project, writable) : searchRibbonMarkup(project, writable)}
-      ${resultsMarkup(project, writable)}
+      ${mode==='lookalikes'?lookalikesRibbonMarkup(project,writable):''}
+      <div class="desk nox-layout ${mode==='lookalikes'?'wide':''}">
+       ${mode==='search'?searchRibbonMarkup(project,writable):''}
+       <div class="result-stack">
+        ${mode==='search'?plannerMarkup(project,writable):''}
+        ${resultsMarkup(project,writable)}
+       </div>
+      </div>
     </div>`;
   }
 
@@ -1168,7 +1145,7 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
       applyPlanToForm(project.id, result.plan, 0);
       projectModes.set(project.id, 'search');
       if (rejectedSamples.length) getRejected(project.id).clear();
-      toast(rejectedSamples.length ? '已按打回意见校准搜索方案（0 聚星积分）' : `已生成 ${result.plan.lanes.length} 条推荐赛道（0 聚星积分）`);
+      if (!getData()?.demo || projectResults.has(project.id)) toast(rejectedSamples.length ? '已按打回意见校准搜索方案（0 聚星积分）' : `已生成 ${result.plan.lanes.length} 条推荐赛道（0 聚星积分）`);
     } catch (e) {
       if (g !== generation) return;
       searchError = e.message || 'DeepSeek 生成方案失败，请稍后重试。';
@@ -1213,7 +1190,7 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
         pageNum: result.pageNum || 1,
         lastPayload: payload,
       });
-      projectTierFilters.set(project.id, 'all');
+      selectBest(project.id);
       projectDrawerId.delete(project.id);
       projectPlannerOpen.set(project.id, false);
       projectMoreOpen.set(project.id, false);
@@ -1531,6 +1508,12 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
   }
 
   function handleChange(event, project) {
+    if (event.target?.hasAttribute?.('data-desk-sort')) {
+      sorts.set(project.id,event.target.value);
+      expanded.delete(project.id);
+      onRepaint();
+      return true;
+    }
     if (event.target?.dataset?.noxSelect) {
       const id = event.target.dataset.noxSelect;
       const sel = getSelection(project.id);
@@ -1542,7 +1525,7 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     const searchEl = findForm(event.target, 'search');
     if (searchEl) {
       captureSearchForm(searchEl, project.id);
-      onRepaint();
+      if(['platform','count'].includes(event.target.name))onRepaint();
       return true;
     }
     const lookEl = findForm(event.target, 'lookalikes');
@@ -1574,6 +1557,35 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     const btn = event.target?.closest?.('[data-nox-action]');
     if (!btn) return false;
     const action = btn.dataset.noxAction;
+if(action==='evidence'){
+      expanded.set(project.id,btn.getAttribute('aria-expanded')==='true'?'':btn.dataset.noxId);
+      onRepaint();
+      return true;
+    }
+    if(action==='reset_form'){
+      projectForms.set(project.id,defaultForm());
+      projectPlans.delete(project.id);
+      projectMoreOpen.delete(project.id);
+      projectPlannerOpen.set(project.id,true);
+      projectActiveFallbacks.delete(project.id);
+      onRepaint();
+      return true;
+    }
+    if(action==='edit_terms'){
+      const input=btn.closest('form').elements.keywords;
+      btn.parentElement.hidden=true;
+      input.hidden=false;
+      input.focus();
+      return true;
+    }
+    if(action==='remove_term'){
+      const f=getForm(project.id);
+      const terms=f.keywords.split(/[,，、\n]/).map(t=>t.trim()).filter(Boolean);
+      terms.splice(Number(btn.dataset.term),1);
+      projectForms.set(project.id,{...f,keywords:terms.join(', ')});
+      onRepaint();
+      return true;
+    }
     if (action === 'refresh_status') { await refreshStatus(); return true; }
     if (action === 'pick_platform') {
       const p = btn.dataset.noxPlatform;
@@ -1598,6 +1610,12 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     }
     if (action === 'toggle_planner') {
       projectPlannerOpen.set(project.id, !isPlannerOpen(project.id));
+      onRepaint();
+      return true;
+    }
+    if (action === 'toggle_mobile_filters') {
+      if (mobileFilters.has(project.id)) mobileFilters.delete(project.id);
+      else mobileFilters.add(project.id);
       onRepaint();
       return true;
     }
@@ -1712,6 +1730,7 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
       const t = btn.dataset.noxTier;
       if (['all', 'T1', 'T2', 'pending', 'excluded'].includes(t)) {
         projectTierFilters.set(project.id, t);
+        expanded.delete(project.id);
         onRepaint();
       }
       return true;
@@ -1762,5 +1781,5 @@ export function createNoxSearchUI({ api, refreshCRM, toast, onSendToScreening, o
     return false;
   }
 
-  return { activate, leave, refreshStatus, render, handleInput, handleChange, handleSubmit, handleClick };
+  return { summary, selectBest, syncCRM, activate, leave, refreshStatus, render, handleInput, handleChange, handleSubmit, handleClick };
 }
