@@ -13,7 +13,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D22.13-339933?style=flat-square)](package.json)
 [![Channels](https://img.shields.io/badge/channels-YT%20%C2%B7%20IG%20%C2%B7%20TT-4f46e5?style=flat-square)](#features)
 
-[体验样例](#demo) · [核心功能](#features) · [界面预览](#screenshots) · [系统架构](#architecture) · [技术栈与结构](#stack) · [快速启动](#quickstart) · [完整文档](#docs)
+**[在线体验 CreatorDesk ↗](https://open-bat-d1gmat0nxef735dce-1558188214.tcloudbaseapp.com/creatordesk-demo/)** · [样例操作](#demo) · [核心功能](#features) · [界面预览](#screenshots) · [系统架构](#architecture) · [技术栈与结构](#stack) · [快速启动](#quickstart) · [完整文档](#docs)
 
 <br />
 
@@ -23,6 +23,8 @@
 
 <a id="demo"></a>
 ## 体验美国美妆投放样例
+
+[打开美国美妆达人筛选工作台](https://open-bat-d1gmat0nxef735dce-1558188214.tcloudbaseapp.com/creatordesk-demo/)，从「工作概览」开始。体验版由腾讯云 CloudBase 静态托管，使用默认测试域名。若出现腾讯云提示页，确认域名后点击「继续访问」。
 
 公开体验版和团队版共用工作台界面。样例中的达人、频道、报价和沟通记录均为合成数据。无需登录或配置密钥，操作只影响当前页面，刷新或点击「重置演示数据」即可恢复。真实发信、密钥配置和团队备份均已停用。
 
@@ -115,7 +117,7 @@ flowchart LR
 | 层次 | 选型 | 说明 |
 | :--- | :--- | :--- |
 | **应用框架与运行时** | Next.js 16 (Vinext) + Cloudflare Workers | API 路由与静态工作台统一部署 |
-| **公开体验版** | Vite + 浏览器内模拟 API | 独立静态目录，可挂载在腾讯云 CloudBase 的 `/creatordesk-demo/` 子目录 |
+| **公开体验版** | Vite + 浏览器内模拟 API | 独立静态目录，已发布到腾讯云 CloudBase 的 `/creatordesk-demo/` 子目录 |
 | **数据库与迁移** | Cloudflare D1 (SQLite) + Drizzle ORM | `0000`–`0006` 增量 SQL 迁移管理 |
 | **前端交互** | 原生浏览器 ESM + CSS | 前后端复用 `public/shared/` 纯函数，工作台适配桌面与手机 |
 | **外部服务集成** | YouTube Data API v3 · 聚星 · DeepSeek · 飞书 / Gmail | 个人 API 由服务端加密保存，保存后页面不回显完整密钥 |
