@@ -1,53 +1,34 @@
-# Design: CreatorDesk
+# CreatorDesk 界面设计规范
 
-Shared system for the internal creator records and follow-up workspace.
+本文档记录当前工作台实际生效的视觉变量、布局层级与交互约定，与 `public/` 下的样式文件保持同步。
 
-## System
+## 样式层级与真相来源
 
-- Genre: modern-minimal.
-- Scope: app screens, existing sidebar shell and five destinations.
-- Theme: brand; efficient, restrained, readable team records.
-- Material: existing CreatorDesk name, green accent and system sans.
-- Signature: the follow-up ledger, creator records and communication timeline.
-- No invented operational figures, creator portraits or connected-mail claims.
+工作台在 `public/workspace.html` 中按以下顺序叠加载入样式：
 
-## Tokens
+1. `public/tokens.css`：基础字号比例（`12px` / `14px` / `16px` / `30px`）、间距阶梯（`2px`–`96px`）、圆角与无障碍焦点基线（保留早期 `#227957` 绿色基准变量，被后序皮肤覆写）。
+2. `public/linear-theme.css`：浅色商业 SaaS 皮肤层，使用 `#F8F9FB` 页面底色、`#FFFFFF` 卡片表面、`#0F172A` 主文字与 `#4F46E5` 靛蓝强调色。
+3. `public/desk.css`：当前工作台最终主视觉覆盖层，定义主品牌紫 `#5847e8`（悬停 `#4e3fda`、浅紫高亮 `#efefff`）、浅灰画布 `#f7f8fc`、深色文字 `#191d31`、状态色（绿 `#108468`、红 `#d44548`、橙 `#b9640e`）、`218px` 侧栏与等宽数字（`tabular-nums`）。
+4. 模块专用样式：`public/crm.css`、`public/screening.css`、`public/agent-collaboration.css`、`public/projects.css`、`public/evaluator.css`、`public/integrations.css`。公开体验版额外加载 `demo/demo.css`。
 
-`public/tokens.css` is the source of truth.
+## 导航与核心界面
 
-- Paper: `--color-paper`, `--color-paper-2`, `--color-paper-3`, `--color-surface`.
-- Type: `--color-ink`, `--color-ink-2`, `--color-muted`.
-- Accent: `--color-accent` retains the existing #227957 brand green.
-- State: error, warn and success roles, paired with explicit labels.
-- Families: `--font-body`, `--font-display`; system sans for all app content.
-- Scale: body 16px, controls/tables 14px, metadata 12px, primary heads 30px.
-- Spacing: 2, 4, 8, 12, 16, 24, 32, 48, 64, 96px via `--space-*`.
-- Radius: control 6px, containment 10px, dialog 14px.
-- Canvas: 1440px capped main content, 224px sidebar, responsive gutters.
+工作台采用固定左侧导航 + 顶部面包屑/操作栏 + 主内容区的浅色界面，覆盖以下功能入口：
 
-## Controls
+- **工作概览**：汇总逾期跟进、今日跟进、待处理回复与进行中项目，支持按负责人筛选并直达对应列表。
+- **AI 寻源**：集成聚星多平台找人与 YouTube AI 主动找人，展示赛道芯片、筛选条件、候选分组、四问决策卡与协作抽屉。
+- **合作测算**：输入达人链接或加载模拟样本，展示近 10 条视频分布并即时重算预估 CPM 与报价上限。
+- **项目管理**：单项目工作区包含项目概览、达人名单、跟进待办、沟通记录与已移出五个子标签。
+- **达人档案与详情**：全局共享达人列表与跨项目共享详情页，展示项目合作记录、防撞单提示、手工沟通时间线与私有邮箱往来。
+- **跟进待办**：按北京时间划分为今日、逾期、未来与全部四个视图。
+- **邮件工作台**：支持飞书邮箱与 Gmail 的纯文本往来查看、附件下载与人工预览发信。
+- **我的 API**：成员自主绑定、验证、替换与断开个人 YouTube、DeepSeek 和聚星 Key。
+- **团队与设置**：成员角色管理、CSV/JSON 数据导出、完整备份与审计日志。
 
-- Primary: green fill, light ink, 44px minimum hit target.
-- Secondary: outline or text; same radius and target height.
-- Every filter has a visible label, consistent height and native keyboard behavior.
-- Icons are functional, plain stroke SVGs; no emoji or decorative status dots.
-- Focus is instant with an outline; disabled states include fill, ink and cursor.
+## 交互与克制原则
 
-## Screens
-
-- Overview: divided figures, priority follow-ups, project state and recent profiles.
-- Creators: aligned filter row and ledger; phone layout retains identity and action.
-- Projects: horizontal ledger with separate brief, status, progress and actions.
-- Follow-ups: date segments and owner filter; overdue records carry text and color.
-- Detail: shared creator facts, independent project records, manual activity timeline.
-- Settings: explicit disconnected-mail state, members and operation history.
-
-## Motion
-
-Still interface. No page reveals or decorative animation. Press feedback only.
-Reduced-motion support applies globally. No animated layout properties.
-
-## Exports
-
-`public/tokens.css`, `public/base.css`, `public/style.css`, `public/crm.css`.
-Business logic and API contracts remain in their existing modules.
+- **清晰反馈**：错误、警告与成功状态同时使用颜色和明确文字标签，不只靠色点表达。
+- **可访问性**：所有筛选控件保留可见标签和原生键盘焦点；抽屉支持 `Tab` / `Shift+Tab` 焦点循环与 `Esc` 关闭返回原入口。
+- **输入保护**：搜索框采用局部结果刷新与中文输入法（IME）组合保护，输入拼音时不重建输入框。
+- **低干扰动效**：不使用页面入场动画或装饰性动效，仅保留轻量按压和悬停反馈，遵循系统减少动态偏好。
+- **响应式适配**：桌面端使用固定侧栏与宽屏双栏卡片，移动端窄屏切换为横向可滑动导航与单列堆叠布局。
