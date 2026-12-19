@@ -18,7 +18,7 @@ npm run start:local
 
 首次运行 `npm run start:local` 会自动完成以下准备：
 
-1. 检查本地 D1 数据库（`.wrangler/state`）并按顺序应用缺失的 `drizzle/0000`–`0006` 迁移与本地预览种子。
+1. 检查本地 D1 数据库（`.wrangler/state`）并按顺序应用缺失的 `drizzle/0000`–`0007` 迁移与本地预览种子。
 2. 生成忽略提交的 `.dev.vars`，自动写入 `PROVIDER_CREDENTIALS_KEY` 和本地默认管理员 `INITIAL_ADMIN_EMAIL=seedy@sites.test`。
 3. 启动开发服务器，打开 `http://127.0.0.1:5173/` 即可自动以本地管理员身份进入工作台（本机免登录仅在 loopback 开发环境生效，不会进入生产构建）。
 
@@ -43,7 +43,7 @@ npm run build
 
 以下步骤全部使用 `--local`，数据保存在忽略提交的 `.wrangler/state`。**请勿对生产库执行以下本地命令，也不要在已有本地库上重放已执行过的建表 SQL。**
 
-全新空库按顺序执行 `0000`–`0006` 迁移：
+全新空库按顺序执行 `0000`–`0007` 迁移：
 
 ```sh
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_free_leo.sql
@@ -53,6 +53,7 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_identity_and_indexes.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0005_evaluator_cache.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0006_slimy_glorian.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0007_workspaces.sql
 ```
 
 说明：
@@ -60,6 +61,7 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 - `0004_identity_and_indexes.sql` 创建 `crm_creator_identities` 索引表并回填存量身份键，当前源码的写入与筛选核对依赖该表。
 - `0005_evaluator_cache.sql` 创建合作测算 24 小时缓存表。
 - `0006_slimy_glorian.sql` 创建个人 API 加密连接表与验证冷却字段。
+- `0007_workspaces.sql` 登记原团队为默认工作区。已经完成 0006 的数据库只需执行 0007。升级前请备份数据库，详见[多工作区部署](workspaces.md)。
 
 仅用于本地预览的合成管理员与演示项目种子（使用 `INSERT OR IGNORE`，不可用于生产库）：
 

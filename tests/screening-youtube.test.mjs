@@ -11,6 +11,11 @@ function setup(responses) {
  return {api,calls};
 }
 const items=(...rows)=>({items:rows});
+function assertHeaderOnly({url,init}) {
+ assert.equal(url.searchParams.has('key'),false);
+ assert.equal(url.href.includes(secret),false);
+ assert.equal(new Headers(init.headers).get('x-goog-api-key'),secret);
+}
 const code=c=>e=>{assert.equal(e.code,c);assert.ok(!String(e).includes(secret));assert.ok(!String(e).includes('evil'));return true;};
 
 test('redirects are blocked at Google origin without following',async()=>{
@@ -22,7 +27,7 @@ test('missing config prevents requests',async()=>{let calls=0;const api=createYo
 test('handle read normalizes evidence, omits removed and foreign videos, deduplicates IDs and sorts',async()=>{
  const {api,calls}=setup([items(channel),items({contentDetails:{videoId:'a'}},{contentDetails:{videoId:'a'}},{contentDetails:{videoId:'b'}},{contentDetails:{videoId:'removed'}},{contentDetails:{videoId:'foreign'}}),items(video('a',{snippet:{channelId:'UCdemo',publishedAt:'2026-01-01T00:00:00Z'}}),video('b'),video('foreign',{snippet:{channelId:'other'}}))]);
  const result=await api.read({kind:'handle',value:'demo'});assert.equal(result.channel.subscribers,0);assert.equal(result.channel.description.length,5000);assert.equal(result.channel.descriptionTruncated,true);assert.equal(result.channel.declaredCountry,'US');assert.deepEqual(result.videos.map(v=>v.id),['b','a']);assert.equal(result.videos[0].description.length,3000);assert.equal(result.videos[0].descriptionTruncated,true);assert.equal(result.videos[0].views,0);assert.equal(result.videos[0].comments,null);assert.equal(result.fetchedAt,'2026-11-04T00:00:00.000Z');assert.equal(calls[0].url.searchParams.get('forHandle'),'demo');assert.equal(calls[1].url.searchParams.get('maxResults'),'10');assert.equal(calls[2].url.searchParams.get('id'),'a,b,removed,foreign');assert.equal(api.requests,3);
- for(const c of calls){assert.equal(c.init.method,'GET');assert.equal(c.url.searchParams.get('key'),secret);}
+ for(const c of calls){assert.equal(c.init.method,'GET');assertHeaderOnly(c);}
 });
 test('channel and video references resolve the same channel identity',async()=>{const {api,calls}=setup([items(channel),items(video('CaseSensitive')),items(channel)]);const direct=await api.resolve({kind:'channel',value:'UCdemo'});const viaVideo=await api.resolve({kind:'video',value:'CaseSensitive'});assert.deepEqual(direct,viaVideo);assert.equal(calls[0].url.searchParams.get('id'),'UCdemo');assert.equal(calls[1].url.searchParams.get('id'),'CaseSensitive');assert.equal(calls[2].url.searchParams.get('id'),'UCdemo');});
 test('hidden, malformed and missing counts stay unknown',async()=>{for(const value of [undefined,'-1','1.5',1,'9007199254740992','abc']){const {api}=setup([items({...channel,statistics:{subscriberCount:value}})]);assert.equal((await api.resolve({kind:'channel',value:'UCdemo'})).subscribers,null);}const {api}=setup([items({...channel,statistics:{subscriberCount:'12',hiddenSubscriberCount:true}})]);assert.equal((await api.resolve({kind:'handle',value:'demo'})).subscribers,null);});
@@ -74,8 +79,9 @@ test('search is one fixed video page with normalized parameters, precise provena
  assert.deepEqual(query,before);assert.equal(h.calls.length,1);assert.equal(h.api.requests,1);
  const {url,init}=h.calls[0];
  assert.equal(url.origin,'https://www.googleapis.com');assert.equal(url.pathname,'/youtube/v3/search');
- assert.deepEqual(Object.fromEntries(url.searchParams),{part:'snippet',type:'video',maxResults:'50',order:'relevance',q:query.q.trim(),relevanceLanguage:'en',regionCode:'US',publishedAfter:'2026-10-05T00:00:00.000Z',key:secret});
- assert.equal(url.searchParams.getAll('key').length,1);assert.equal(init.redirect,'manual');assert.equal(init.method,'GET');assert.ok(init.signal instanceof AbortSignal);
+ assertHeaderOnly(h.calls[0]);
+ assert.deepEqual(Object.fromEntries(url.searchParams),{part:'snippet',type:'video',maxResults:'50',order:'relevance',q:query.q.trim(),relevanceLanguage:'en',regionCode:'US',publishedAfter:'2026-10-05T00:00:00.000Z'});
+ assert.equal(init.redirect,'manual');assert.equal(init.method,'GET');assert.ok(init.signal instanceof AbortSignal);
  const normalized={q:query.q.trim(),relevanceLanguage:'en',regionCode:'US',publishedDays:30};
  assert.deepEqual(result,{items:[{channelId:discoveryChannel(1),matchedVideoId:'Video000001',matchedTitle:'Synthetic review 1',publishedAt:'2026-11-01T09:30:00Z',query:normalized},{channelId:discoveryChannel(2),matchedVideoId:'Video000003',matchedTitle:'Synthetic review 3',publishedAt:'2026-11-01T09:30:00Z',query:normalized}],returnedVideos:3});
  assert.ok(!JSON.stringify(result).includes(secret));assert.ok(!JSON.stringify(result).includes('do-not-follow'));
@@ -124,7 +130,8 @@ test('channel summaries deduplicate requests, preserve input order and leave rem
  const h=setup([items({id:id2,snippet:{title:'Hidden',customUrl:'@hidden'},statistics:{hiddenSubscriberCount:true,subscriberCount:'123'},contentDetails:{relatedPlaylists:{uploads:'UUhidden'}},private:secret},{id:id1,snippet:{title:'Known',customUrl:'@known',country:'US'},statistics:{subscriberCount:'0'},contentDetails:{relatedPlaylists:{uploads:'UUknown'}}})]);
  assert.deepEqual(await h.api.getChannelsSummary(input),[{id:id1,title:'Known',handle:'@known',declaredCountry:'US',subscribers:0,uploadsId:'UUknown'},{id:id2,title:'Hidden',handle:'@hidden',declaredCountry:null,subscribers:null,uploadsId:'UUhidden'}]);
  assert.deepEqual(input,before);assert.equal(h.calls.length,1);
- assert.equal(h.calls[0].url.pathname,'/youtube/v3/channels');assert.deepEqual(Object.fromEntries(h.calls[0].url.searchParams),{part:'snippet,statistics,contentDetails',id:[id1,id2,missing].join(','),key:secret});
+ assertHeaderOnly(h.calls[0]);
+ assert.equal(h.calls[0].url.pathname,'/youtube/v3/channels');assert.deepEqual(Object.fromEntries(h.calls[0].url.searchParams),{part:'snippet,statistics,contentDetails',id:[id1,id2,missing].join(',')});
  const empty=setup([]);assert.deepEqual(await empty.api.getChannelsSummary([]),[]);assert.equal(empty.calls.length,0);
  const gone=setup([items()]);assert.deepEqual(await gone.api.getChannelsSummary([id1]),[]);assert.equal(gone.calls.length,1);
 });

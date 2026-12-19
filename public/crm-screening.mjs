@@ -106,6 +106,7 @@ export function screeningResults(run,options={}) {
   return `<p class="result-run-state" role="status">${esc(statuses[run.status]??run.status)}</p>${renderScreeningResults(run,options)}<details class="panel screening-operations"><summary>运行记录与用量</summary><p>当前开放 ${text(run.active_until)} 位，未开放 ${text(run.counts?.unprocessed??Math.max(0,(run.total??0)-(run.active_until??0)))} 位。</p><p>配置模型：${text(run.settings?.model_name)} · ${run.mode==='demo'?'合成脚本调用':'模型调用'} ${text(usage.model_events)} · 未返回调用 ${text(usage.unreturned_calls)} · 输入 tokens ${text(usage.prompt_tokens)} · 输出 tokens ${text(usage.completion_tokens)} · 总 tokens ${text(usage.total_tokens)} · ${usage.complete?'记录完整':'用量未知或不完整'}</p><p>本批已预留 ${text(run.batch_calls)} / 242，任务已预留 ${text(run.reserved_calls)}。</p>${(run.input_errors??[]).map(e=>`<p>第 ${text(e.row)} 行：${esc(e.message??e.error)}</p>`).join('')}${eventRows(displayRun.events.filter(e=>e.kind==='model'))}</details>`;
 }
 export function createScreeningUI({
+  fetcher,
   getProject,
   getData,
   getRole,
@@ -340,6 +341,7 @@ export function createScreeningUI({
     return `<section class="panel discovery-progress"><h2>${d.phase==='empty'?'暂时没有可进入深筛的达人':d.phase==='completed'?'找人已完成':'搜索与核验进度'}</h2>${discoveryMetrics(d)}${filterProgress(d.filtering,{candidates:run.candidates,viewKey:'page-'+run.id})}${d.errorCode?`<p class="notice">${esc(screeningErrorMessage(d.errorCode))}</p>`:''}${d.phase==='empty'?'<p>可在剩余搜索预算内调整搜索词。</p>':''}${actions.length&&writable()?`<div class="discovery-recovery">${d.recovery.requiresUnknownConfirmation?`<label><input type="checkbox" data-screening-check="discovery" ${checks.get('discovery')?'checked':''}>我理解上次搜索可能已经消耗配额，继续搜索会占用新的预约</label>`:''}${d.recovery.requiresQuerySelection?`<fieldset><legend>选择继续执行的搜索词（最多 ${text(calls.remaining)} 条）</legend>${(d.queries??[]).filter(q=>q.status==='pending').map(q=>`<label><input type="checkbox" data-discovery-query="${esc(q.id)}" ${recoveryQueries.has(q.id)?'checked':''}>${esc(q.spec?.q)}</label>`).join('')}<p data-discovery-selection>已选择 ${recoveryQueries.size} 条</p></fieldset>`:''}<div class="screening-actions">${actions.map(a=>button(labels[a]??a,'resolve_'+a,'',busy||!connection?.youtubeConfigured||!connection?.modelConfigured||a==='retry'&&(d.recovery.requiresUnknownConfirmation&&!checks.get('discovery')||d.recovery.requiresQuerySelection&&(!recoveryQueries.size||recoveryQueries.size>calls.remaining)))).join('')}</div></div>`:''}${d.dataExpired||d.phase==='empty'&&!calls.remaining?button('新建找人任务','new','',busy):''}</section>`;
   }
   const noxUI = createNoxSearchUI({
+    fetcher,
     getData,
     api,
     refreshCRM,

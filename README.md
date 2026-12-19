@@ -118,7 +118,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **应用框架与运行时** | Next.js 16 (Vinext) + Cloudflare Workers | API 路由与静态工作台统一部署 |
 | **公开体验版** | Vite + 浏览器内模拟 API | 独立静态目录，已发布到腾讯云 CloudBase 的 `/creatordesk-demo/` 子目录 |
-| **数据库与迁移** | Cloudflare D1 (SQLite) + Drizzle ORM | `0000`–`0006` 增量 SQL 迁移管理 |
+| **数据库与迁移** | Cloudflare D1 (SQLite) + Drizzle ORM | `0000`–`0007` 增量 SQL 迁移管理 |
 | **前端交互** | 原生浏览器 ESM + CSS | 前后端复用 `public/shared/` 纯函数，工作台适配桌面与手机 |
 | **外部服务集成** | YouTube Data API v3 · 聚星 · DeepSeek · 飞书 / Gmail | 个人 API 由服务端加密保存，保存后页面不回显完整密钥 |
 | **测试与类型校验** | Node 内置 `node:test` · Zod · TypeScript | 边界参数严格 Schema 校验 |
@@ -126,7 +126,7 @@ flowchart LR
 ```text
 creator-desk/
 ├── app/api/                  # CRM、寻源、合作测算、个人 API、邮件与备份路由
-├── db/ & drizzle/            # Drizzle 表定义与 0000~0006 SQL 迁移脚本
+├── db/ & drizzle/            # Drizzle 表定义与 0000~0007 SQL 迁移脚本
 ├── lib/
 │   ├── crm.mjs               # 共享达人档案、项目关联与防撞单核心逻辑
 │   ├── integrations/         # 个人 API AES-GCM 加密存储、验证与运行时解析
@@ -161,6 +161,8 @@ python3 -m http.server 5188 --bind 127.0.0.1 --directory dist-public-demo
 <a id="team"></a>
 ### 本地团队版
 
+同一站点可开通多个公司工作区。默认工作区保留原有数据，站点管理员可在「团队与设置」中新建工作区并指定首位管理员。同一账号加入多家公司后，可在顶部切换。每个工作区单独管理项目、达人、合作记录、个人 API、邮件和备份。详见[工作区操作与部署说明](docs/workspaces.md)。
+
 ```sh
 npm run start:local
 ```
@@ -170,7 +172,7 @@ npm run start:local
 <details>
 <summary>高级 / 手动初始化与环境变量配置（可选）</summary>
 
-如需手动分步初始化或用于线上托管部署，可复制 [`.dev.vars.example`](.dev.vars.example) 为 `.dev.vars`，并参考 [本地环境、迁移与发布指南](docs/youtube-screening-setup.md) 依次执行 `drizzle/0000`–`0006` 迁移与 `scripts/prepare-screening-release.mjs` 发布清理。
+如需手动分步初始化或用于线上托管部署，可复制 [`.dev.vars.example`](.dev.vars.example) 为 `.dev.vars`，并参考 [本地环境、迁移与发布指南](docs/youtube-screening-setup.md) 依次执行 `drizzle/0000`–`0007` 迁移与 `scripts/prepare-screening-release.mjs` 发布清理。
 
 </details>
 
@@ -189,6 +191,6 @@ npm run typecheck -- --incremental false
 | [系统完整操作手册](USER_GUIDE.md) | 工作台各模块的日常操作步骤与权限说明 |
 | [连接个人 API](docs/personal-api-connections.md) | 网页内连接 YouTube、DeepSeek、聚星 Key 与常见排查 |
 | [技术实现概览](docs/technical-overview.md) | 系统架构、寻源校验流、合作测算、安全边界与测试基线 |
-| [本地环境、迁移与发布指南](docs/youtube-screening-setup.md) | D1 `0000`–`0006` 迁移顺序、环境变量与发布前清理步骤 |
+| [本地环境、迁移与发布指南](docs/youtube-screening-setup.md) | D1 `0000`–`0007` 迁移顺序、环境变量与发布前清理步骤 |
 | [工程与集成边界参考（英文）](INTEGRATION.md) | 凭据隔离、邮箱存储与回归测试契约 |
 | [飞书邮箱接入配置](FEISHU_MAIL_SETUP.md) / [Gmail 接入配置](GMAIL_SETUP.md) | 团队版邮箱 OAuth 凭据部署指引 |

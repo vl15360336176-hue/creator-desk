@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withScreeningDb } from './helpers/d1.mjs';
-import { TEST_MASTER_KEY, fakeProviders, fakeClock } from './helpers/integrations.mjs';
+import { TEST_MASTER_KEY, fakeProviders, fakeClock, providerToken } from './helpers/integrations.mjs';
 import { integrationOperation } from '../lib/integrations/service.mjs';
 import { createConnectionRuntime } from '../lib/integrations/runtime.mjs';
 import { readConnection } from '../lib/integrations/store.mjs';
@@ -37,7 +37,7 @@ function workload({beforeResponse} = {}) {
   const calls = [];
   const fetcher = async (raw, init={}) => {
     const url=new URL(raw), endpoint=url.pathname.split('/').at(-1);
-    calls.push({ origin:url.origin, endpoint, key:url.searchParams.get('key') || String(init.headers?.Authorization||'').replace(/^Bearer /,''), model:init.body ? JSON.parse(init.body).model : undefined });
+    calls.push({ origin:url.origin, endpoint, key:providerToken(url,init), model:init.body ? JSON.parse(init.body).model : undefined });
     assert.equal(init.redirect,'manual');
     await beforeResponse?.({url,init});
     if(url.origin === 'https://api.deepseek.com') {

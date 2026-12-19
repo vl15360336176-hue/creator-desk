@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import { operationalErrorEntry, logOperationalError } from '../lib/error-log.mjs';
 import { operateScreening } from '../lib/screening/service.mjs';
 import { handleMailRequest } from '../lib/mail-http.mjs';
+import { handleIntegrationRequest } from '../lib/integrations/http.mjs';
+import { TEST_MASTER_KEY } from './helpers/integrations.mjs';
+
+test('credential writes log the operation without the request, upstream data or nested error details', async t => {
+  const secret = 'demo-credential-log-sentinel';
+  const req = new Request('https://desk.example/api/integrations/youtube', {
+    method:'PUT', headers:{origin:'https://desk.example','content-type':'application/json',Cookie:secret},
+    body:JSON.stringify({apiKey:secret,expectedVersion:0}),
+  });
+  const log = t.mock.method(console, 'error', () => {});
+  const db = {prepare() {
+    throw Object.assign(new Error('failure ' + secret, { cause: new Error(secret) }), {
+      url:'https://example.test/?key=' + secret, headers:{Authorization:secret,'x-goog-api-key':secret}, body:secret
+    });
+  }};
+  const res = await handleIntegrationRequest(req, {provider:'youtube',operation:'save'},
+    {actor:{id:'owner',role:'member'},masterKey:TEST_MASTER_KEY,db});
+  assert.equal(res.status,500);
+  assert.ok(!(await res.text()).includes(secret));
+  assert.deepEqual(log.mock.calls.map(c=>c.arguments), [
+    ['Operational error',{scope:'integrations_http',operation:'save',status:500,errorName:'Error'}]
+  ]);
+});
 
 test('operationalErrorEntry enforces strict enums and blocks API-key-shaped strings in every field', () => {
   const err = new TypeError('secret-token-xyz private email body with spaces');

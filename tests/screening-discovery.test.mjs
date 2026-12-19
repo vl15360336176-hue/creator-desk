@@ -55,7 +55,7 @@ function provider(options={}){
  return {runtime:{youtubeKey:'TEST_YT_SECRET',modelKey:'TEST_MODEL_SECRET',modelName:'synthetic-model',fetcher},calls,get searchCalls(){return searchIndex;},get summaryCalls(){return summaryIndex;},get modelCalls(){return modelIndex;}};
 }
 async function request(ctx,p,action,input={},actor=ctx.actor){
- const scope={env:{DB:ctx.db},hosting:{project_id:'isolated-discovery-test'},createConnectionRuntime:()=>p.runtime,IntegrationError,getChatGPTUser:async()=>({userId:actor.id}),authenticate:async()=>actor,operate,CrmError,ScreeningError,logOperationalError:()=>{},Response,URL,fetch:p.runtime.fetcher,console:{error(){}}};
+ const scope={env:{DB:ctx.db},hosting:{project_id:'isolated-discovery-test'},createConnectionRuntime:()=>p.runtime,IntegrationError,getChatGPTUser:async()=>({userId:actor.id}),workspaceContext:async(_request,db,_user,_email,siteId)=>({db,actor,siteId}),operate,CrmError,ScreeningError,logOperationalError:()=>{},Response,URL,fetch:p.runtime.fetcher,console:{error(){}}};
  vm.runInNewContext(handlerSource,scope);
  const read=['get','status','list'].includes(action),url=new URL('https://desk.example/api/crm');let req;
  if(read){url.searchParams.set('action','screening.'+action);for(const [key,value] of Object.entries(input))url.searchParams.set(key,String(value));req=new Request(url);}

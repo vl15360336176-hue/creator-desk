@@ -12,8 +12,8 @@ const duration = seconds => finite(seconds) ? Math.floor(seconds / 60) + ':' + S
 const disabled = value => value ? 'disabled' : '';
 const readAmount = field => field.value && field.validity.valid && finite(field.valueAsNumber) ? field.valueAsNumber : null;
 
-async function requestSample(input) {
-  const response = await fetch('/api/evaluator', {
+async function requestSample(input, fetcher) {
+  const response = await fetcher('/api/evaluator', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -33,7 +33,7 @@ function videoLink(video, source) {
   return `<a class="record-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}" target="_blank" rel="noopener noreferrer">${title}</a>`;
 }
 
-export function createEvaluatorUI({ getRoot, getProjects, canWrite, saveResult, refreshCRM, fetchSample = requestSample }) {
+export function createEvaluatorUI({ getRoot, getProjects, canWrite, saveResult, refreshCRM, fetcher = fetch, fetchSample = input => requestSample(input, fetcher) }) {
   let autoSample = false;
   let input = '';
   let mode = 'long';

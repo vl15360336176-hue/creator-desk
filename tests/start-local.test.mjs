@@ -24,10 +24,14 @@ test('missingLocalMigrations only selects unapplied migrations on an existing lo
   ];
   assert.deepEqual(
     missingLocalMigrations(existingTables, ['id', 'archived_at']),
-    ['drizzle/0006_slimy_glorian.sql'],
+    ['drizzle/0006_slimy_glorian.sql', 'drizzle/0007_workspaces.sql'],
   );
   assert.deepEqual(
     missingLocalMigrations([...existingTables, 'crm_provider_connections'], ['id', 'archived_at']),
+    ['drizzle/0007_workspaces.sql'],
+  );
+  assert.deepEqual(
+    missingLocalMigrations([...existingTables, 'crm_provider_connections','workspace_directory'], ['id', 'archived_at']),
     [],
   );
 });

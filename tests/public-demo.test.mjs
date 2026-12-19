@@ -9,6 +9,14 @@ const fixed = new Date('2026-12-15T01:00:00Z');
 const body = value => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
 const readState = async api => (await api('/api/crm?action=state')).json();
 
+test('unexpected demo failures do not send raw request errors to the console',async t=>{
+  const log=t.mock.method(console,'error',()=>{});
+  const res=await createMockApi(origin,fixed)({toString(){throw new Error('demo-sensitive-input');}});
+  assert.equal(res.status,500);
+  assert.ok(!(await res.text()).includes('demo-sensitive-input'));
+  assert.ok(log.mock.calls.every(call=>call.arguments.every(arg=>!String(arg).includes('demo-sensitive-input'))));
+});
+
 test('public workspace uses isolated state and returns simulated CRM guards', async () => {
   const api = createMockApi(origin, fixed);
   const initial = await readState(api);
@@ -23,7 +31,7 @@ test('public workspace uses isolated state and returns simulated CRM guards', as
   assert.equal((await api('/api/crm', body({ action: 'demo.complete_followup', input: { creator_id: sharedCreatorId, project_id: projectId } }))).status, 200);
   assert.equal((await readState(api)).links.find(row => row.creator_id === shared.id && row.project_id === projectId).next_followup, '');
   assert.equal((await readState(createMockApi(origin, fixed))).links.find(row => row.creator_id === shared.id && row.project_id === projectId).next_followup, '2026-12-15');
-  for (const request of ['/api/backup', '/api/integrations', 'https://outside.test/api/crm', '/api/nox/not-supported']) {
+  for (const request of ['/api/backup', '/api/integrations', '/api/workspaces', 'https://outside.test/api/crm', '/api/nox/not-supported']) {
     const response = await api(request);
     assert.ok([403, 404].includes(response.status));
   }

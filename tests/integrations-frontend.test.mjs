@@ -15,6 +15,8 @@ test('the frontend loads only personal metadata and never sends keys in query pa
   const ui=createIntegrationsUI({fetcher:async(url,options)=>{calls.push({url,options});return Response.json(state);},getView:()=> 'integrations',render:()=>{},getRoot:()=>null,getDialog:()=>null,openModal:(_title,_description,html)=>{rendered=html;}});
   await ui.load();await ui.open('youtube');assert.equal(calls.length,2);assert.ok(calls.every(c=>c.url==='/api/integrations'&&c.options.method==='GET'));
   assert.match(rendered,/type="password"/);assert.match(rendered,/autocomplete="off"/);assert.doesNotMatch(rendered,/value="fake/);
+  assert.doesNotMatch(rendered, /name="apiKey"/);
+  assert.match(rendered, /method="dialog"/);
 });
 test('viewers and unavailable secure storage cannot open a key entry form',async()=>{
   for(const state of [{storageReady:false,canManage:true,connections:[]},{storageReady:true,canManage:false,connections:[]}]){
@@ -49,7 +51,11 @@ test('closing a pending save clears input, prevents duplicate submission and ref
   ui.closeIfOpen();assert.equal(key.value,'');assert.equal(dialog.open,false);
   held.resolve(Response.json({connection:{status:'verified'}}));await pending;
   assert.equal(changed,1);assert.equal(closes,1);assert.equal(dialog.open,false);assert.ok(focused>0);
-  assert.equal(calls.find(c=>c.options.method==='PUT').url,'/api/integrations/youtube');
+  const put=calls.find(c=>c.options.method==='PUT');
+  assert.equal(put.url,'/api/integrations/youtube');
+  assert.equal(put.options.redirect,'error');
+  assert.equal(put.options.mode,'same-origin');
+  assert.equal(put.options.referrerPolicy,'no-referrer');
 });
 
 test('previewMode renders clear preview warnings and blocks non-demo keys before sending network requests',async()=>{

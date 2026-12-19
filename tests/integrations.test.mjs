@@ -17,6 +17,22 @@ function runtime(db,actor,extra={}){return {db,actor,masterKey:TEST_MASTER_KEY,s
 const rejected=code=>error=>error.code===code;
 const save=(r,provider='youtube',apiKey=key,expectedVersion=0)=>integrationOperation({...r,operation:'save',provider,input:{apiKey,expectedVersion}});
 
+test('YouTube verification authenticates only in headers and never retries a rejected key in the URL',async()=>{
+  const requests=[];
+  const fetcher=async(url,init)=>{
+    requests.push({url:new URL(url),init});
+    return Response.json({error:{message:key,errors:[{reason:'keyInvalid'}]}},{status:403});
+  };
+  await assert.rejects(verifyProvider({provider:'youtube',apiKey:key,fetcher}),rejected('KEY_REJECTED'));
+  assert.equal(requests.length,1);
+  const [{url,init}]=requests;
+  assert.equal(url.href.includes(key),false);
+  assert.deepEqual(Object.fromEntries(url.searchParams),{part:'id',forHandle:'GoogleDevelopers'});
+  assert.equal(new Headers(init.headers).get('x-goog-api-key'),key);
+  assert.equal(init.redirect,'manual');
+  assert.ok(init.signal instanceof AbortSignal);
+});
+
 test('verification distinguishes quota, bad keys, permissions, timeouts and malformed provider bodies without echoing raw errors',async()=>{
   for(const [status,payload,code,expectedStatus] of [
     [403,{error:{errors:[{reason:'quotaExceeded'}]},secret:key},'QUOTA_EXHAUSTED',502],

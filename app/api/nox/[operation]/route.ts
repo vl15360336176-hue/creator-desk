@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../../chatgpt-auth';
-import { authenticate, CrmError } from '../../../../lib/crm.mjs';
+import { CrmError } from '../../../../lib/crm.mjs';
+import { workspaceContext } from '../../../../lib/workspaces.mjs';
 import { handleNoxRequest } from '../../../../lib/nox-http.mjs';
 import { createConnectionRuntime } from '../../../../lib/integrations/runtime.mjs';
 import hosting from '../../../../.openai/hosting.json';
@@ -16,11 +17,11 @@ async function handle(request: Request, context: { params: Promise<{ operation: 
         { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
-    const actor = await authenticate(runtime.DB, await getChatGPTUser(), runtime.INITIAL_ADMIN_EMAIL || '');
+    const {db,actor,siteId}=await workspaceContext(request,runtime.DB,await getChatGPTUser(),runtime.INITIAL_ADMIN_EMAIL||'',hosting.project_id);
     return handleNoxRequest(request, (await context.params).operation, {
-      db: runtime.DB,
+      db,
       actor,
-      connections:createConnectionRuntime({db:runtime.DB,actor,env:runtime,siteId:hosting.project_id}),
+      connections:createConnectionRuntime({db,actor,env:runtime,siteId}),
     });
   } catch (error) {
     return Response.json(

@@ -34,7 +34,9 @@ function youtubeFixture() {
       assert.equal(options.redirect, 'manual');
       const { pathname, searchParams, hostname } = new URL(url);
       assert.equal(hostname, 'www.googleapis.com');
-      calls.push({ pathname, parts: searchParams.get('part'), size: searchParams.get('maxResults') });
+      calls.push({ pathname, parts: searchParams.get('part'), size: searchParams.get('maxResults'),
+        keyInUrl: searchParams.has('key') || url.includes(runtime.youtubeKey),
+        hasKeyHeader: new Headers(options.headers).get('x-goog-api-key') === runtime.youtubeKey });
       if (failed) return Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 });
       if (pathname.endsWith('/channels')) return Response.json({ items: [{
         id: channelId,
@@ -92,6 +94,7 @@ test('approved YouTube adapter uses three calls, records the trailer, and reuses
   const sample = input => getEvaluatorSample({ db: ctx.db, actor: ctx.actor, rawInput: { input }, runtime });
   const first = await sample(handle);
   assert.equal(calls.length, 3);
+  assert.ok(calls.every(c => !c.keyInUrl && c.hasKeyHeader));
   assert.equal(calls[1].size, '50');
   assert.match(calls[0].parts, /brandingSettings/);
   assert.match(calls[2].parts, /liveStreamingDetails/);

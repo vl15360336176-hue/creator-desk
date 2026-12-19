@@ -12,6 +12,7 @@ export const LOCAL_MIGRATIONS = Object.freeze([
   { file: 'drizzle/0004_identity_and_indexes.sql', table: 'crm_creator_identities' },
   { file: 'drizzle/0005_evaluator_cache.sql', table: 'evaluator_cache' },
   { file: 'drizzle/0006_slimy_glorian.sql', table: 'crm_provider_connections' },
+  { file: 'drizzle/0007_workspaces.sql', table: 'workspace_directory' },
 ]);
 
 export function missingLocalMigrations(tables, linkColumns) {
@@ -109,7 +110,7 @@ function ensureLocalDatabase(root) {
     runNode(root, d1Args(['--file', file]));
   }
   if (!pending.length) {
-    console.log('本地数据库结构已是最新（0000–0006）。');
+    console.log('本地数据库结构已是最新（0000–0007）。');
   }
 
   runNode(root, d1Args(['--file', 'scripts/seed-local-preview.sql']));

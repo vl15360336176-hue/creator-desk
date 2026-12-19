@@ -1,11 +1,15 @@
 import * as desk from './desk-ui.mjs';
+import {loadWorkspace} from './workspaces.mjs';
 import {parseCSV,csvText,headers as csvHeaders} from './crm-csv.mjs';
-import {createMailUI} from './crm-mail.mjs?v=fixes2-5-20261126';
-import {createScreeningUI} from './crm-screening.mjs?v=desk-2';
+import {createMailUI} from './crm-mail.mjs?v=workspace-1';
+import {createScreeningUI} from './crm-screening.mjs?v=workspace-1';
 import {createDiscoveryWorkspace,parseDiscoveryRoute,discoveryHash} from './discovery-workspace.mjs?v=desk-2';
-import {createEvaluatorUI} from './crm-evaluator.mjs?v=desk-2';
-import {createIntegrationsUI} from './crm-integrations.mjs';
+import {createEvaluatorUI} from './crm-evaluator.mjs?v=workspace-1';
+import {createIntegrationsUI} from './crm-integrations.mjs?v=workspace-1';
 import {renderProjectWorkspace,parseProjectRoute,parseCreatorRoute,projectTabs} from './crm-projects.mjs?v=ui3';
+let workspace;
+function teamFetch(path, options) { return workspace ? workspace.fetch(path,options) : fetch(path,options); }
+function teamLink(path) { return workspace ? workspace.link(path) : path; }
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names={discovery:'AI 达人发现与筛选',evaluator:'合作测算',overview:'工作概览',creators:'达人档案',projects:'项目管理',mail:'邮件工作台',followups:'跟进待办',settings:'团队与设置',integrations:'我的 API'};
 const states=['待联系','待回复','待处理','洽谈中','已合作','未合作'];
@@ -56,7 +60,7 @@ const opt=(vals,current)=>vals.map(v=>`<option value="${esc(v)}" ${String(v)===S
 const selectOptions=(rows,current,label)=>`<option value="">${label}</option>`+rows.map(r=>`<option value="${esc(r.id)}" ${r.id===current?'selected':''}>${esc(r.name)}</option>`).join('');
 function ownerOptions(current){return data.members.filter(m=>m.active&&m.role!=='viewer'&&(isAdmin()||m.id===data.me.id)).map(m=>`<option value="${m.id}" ${m.id===current?'selected':''}>${esc(m.name)}</option>`).join('');}
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3800);}
-async function api(action,input){const read=input===undefined||['project.activities','screening.status','screening.list','screening.get'].includes(action),params=read&&input?Object.entries(input).filter(([,v])=>v!==undefined).map(([k,v])=>`&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join(''):'';const r=await fetch(read?`/api/crm?action=${encodeURIComponent(action)}${params}`:'/api/crm',read?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input})});let result;try{result=await r.json();}catch{throw Error('服务暂时不可用，请稍后刷新。');}if(!r.ok){const e=Error(result.message||'操作失败');Object.assign(e,result,{status:r.status});throw e;}return result;}
+async function api(action,input){const read=input===undefined||['project.activities','screening.status','screening.list','screening.get'].includes(action),params=read&&input?Object.entries(input).filter(([,v])=>v!==undefined).map(([k,v])=>`&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join(''):'';const r=await teamFetch(read?`/api/crm?action=${encodeURIComponent(action)}${params}`:'/api/crm',read?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,input})});let result;try{result=await r.json();}catch{throw Error('服务暂时不可用，请稍后刷新。');}if(!r.ok){const e=Error(result.message||'操作失败');Object.assign(e,result,{status:r.status});throw e;}return result;}
 async function refresh(renderAfter=true){data=await api('state');screeningUI.syncCRM?.(data);await mailUI.loadStatus();lastLoaded=dateTime(data.serverTime);$('#storageStatus').textContent='团队数据已连接';$('#syncState').textContent='已更新 '+lastLoaded;$('#profile').innerHTML=`${avatar(data.me.name)}<div>${esc(data.me.name)}<small>${roles[data.me.role]}</small></div>`;if(renderAfter)render();}
 function heading(title,desc='',actions=''){return `<div class="heading"><div><h1>${esc(title)}</h1>${desc?`<p class="sub">${esc(desc)}</p>`:''}</div><div class="actions">${actions}</div></div>`;}
 function empty(title,desc='',buttons='',icon='♧'){const type=({'♧':'creators','◷':'followups','▦':'projects','✉':'mail'})[icon]||'creators';return `<div class="empty-block"><div class="empty-icon" aria-hidden="true">${glyph(type)}</div><h3>${esc(title)}</h3>${desc?`<p>${esc(desc)}</p>`:''}${buttons?`<div class="actions">${buttons}</div>`:''}</div>`;}
@@ -117,7 +121,7 @@ function projectList(){
  const list=activeOnly?data.projects.filter(p=>p.status==='进行中'&&(!overviewOwner||p.owner_id===overviewOwner)):data.projects;
  return heading('项目管理',activeOnly?'进行中 · '+(overviewOwner?ownerName(overviewOwner):'全部负责人'):'', (activeOnly?action('全部项目','data-all-projects="1"'):'')+(canWrite()?action('＋ 新建项目','id="addProject"',true):''))+`<div class="projects">${list.map(p=>{const ls=data.links.filter(l=>l.project_id===p.id),done=ls.filter(l=>l.status==='已合作').length;return `<article class="project"><div class="project-heading"><div class="brand">${esc(p.name[0])}</div><div><h2>${esc(p.name)}</h2><p>${esc(p.client||'未填写客户')}<br>负责人 / ${esc(ownerName(p.owner_id))}</p></div></div><div class="project-description"><div class="projecttop">${badge(p.status,p.status==='已结束'?'neutral':'')}</div><p class="plain-note">${esc(p.brief.slice(0,180)||'尚未填写项目说明')}</p></div><div class="bottom"><span>${ls.length} 位达人 / ${done} 位合作</span><div class="progress"><div style="width:${ls.length?done/ls.length*100:0}%"></div></div><div class="actions">${canEdit(p)?action('编辑',`data-edit-project="${p.id}"`):''}${action('进入项目 ↗',`data-open-project="${p.id}"`,true)}</div></div><div class="screening-entry">${action('YouTube 初筛',`data-screening-project="${esc(p.id)}"`)}</div></article>`;}).join('')}</div>${list.length?'':`<section class="panel">${empty('暂无项目','',canWrite()?action('新建项目','id="addProject"',true):'','▦')}</section>`}`;}
 function followups(){const ts=visibleTasks();return heading('跟进待办','',action('查看达人档案','data-nav="creators"'))+`<div class="top-filter"><div class="followup-tabs" role="group" aria-label="按跟进日期筛选">${[['today','今日'],['overdue','逾期'],['future','未来'],['all','全部'],['reply','待处理回复']].map(([v,n])=>`<button type="button" class="filter-pill ${taskFilter===v?'active':''}" data-task-filter="${v}" aria-pressed="${taskFilter===v}">${n} ${v==='reply'?data.links.filter(l=>!linkCreator(l)?.do_not_contact&&l.status==='待处理'&&(!ownerFilter||l.owner_id===ownerFilter)).length:taskLinks().filter(l=>!ownerFilter||l.owner_id===ownerFilter).filter(l=>v==='all'||v==='today'&&l.next_followup===today()||v==='overdue'&&l.next_followup<today()||v==='future'&&l.next_followup>today()).length}</button>`).join('')}</div><select id="ownerFilter" aria-label="待办负责人">${selectOptions(data.members.filter(m=>m.active),ownerFilter,'全部负责人')}</select></div><section class="panel">${ts.map(l=>`<div class="task">${avatar(linkCreator(l).name)}<div class="task-main"><button type="button" class="textbtn task-name" data-detail="${l.creator_id}">${esc(linkCreator(l).name)}</button><small>${esc(project(l.project_id)?.name)} / ${esc(ownerName(l.owner_id))} / ${esc(l.status)}</small></div><span class="task-date ${l.next_followup<today()?'overdue':''}">${esc(l.next_followup||'未安排')}</span>${canManageLink(l)||canEdit(linkCreator(l))?`<div class="actions">${canManageLink(l)?action('调整日期',`data-edit-link="${l.id}"`):''}${action('记录跟进',`data-record="${l.creator_id}" data-project="${l.project_id}"`,true)}</div>`:''}</div>`).join('')||empty('暂无此类待办','','','◷')}</section>`;}
-async function loadActivities(append=false){const request=++detailRequest,cid=selectedId;activityLoading=true;activityError='';if(!append){activities=[];nextActivityOffset=null;}try{const r=await fetch(`/api/crm?action=activities&creator_id=${encodeURIComponent(cid)}&offset=${append?nextActivityOffset:0}`,{cache:'no-store'});const result=await r.json();if(!r.ok)throw Error(result.message);if(request!==detailRequest||selectedId!==cid)return;activities=append?[...activities,...result.items]:result.items;nextActivityOffset=result.nextOffset;}catch(e){activityError=e.message;toast('沟通记录加载失败：'+e.message);}finally{if(request===detailRequest){activityLoading=false;if(view==='detail')render();}}}
+async function loadActivities(append=false){const request=++detailRequest,cid=selectedId;activityLoading=true;activityError='';if(!append){activities=[];nextActivityOffset=null;}try{const r=await teamFetch(`/api/crm?action=activities&creator_id=${encodeURIComponent(cid)}&offset=${append?nextActivityOffset:0}`,{cache:'no-store'});const result=await r.json();if(!r.ok)throw Error(result.message);if(request!==detailRequest||selectedId!==cid)return;activities=append?[...activities,...result.items]:result.items;nextActivityOffset=result.nextOffset;}catch(e){activityError=e.message;toast('沟通记录加载失败：'+e.message);}finally{if(request===detailRequest){activityLoading=false;if(view==='detail')render();}}}
 function detail(){
   const c=creator(selectedId);
   if(!c)return heading('档案不存在','这条档案可能已经被删除。',action('返回名单','data-nav="creators"'));
@@ -132,8 +136,8 @@ function detail(){
     mail:data.demo?'':mailUI.creatorPanel(c)
   });
 }
-function settings(){return heading('团队与设置','')+
-`<div class="settings-grid">${mailUI.settingsCard()}<section class="panel integration-card"><div class="integration-top"><div class="integration-brand">${glyph('data')}</div><div><h2>数据管理</h2>${badge('共享数据库')}</div></div><div class="actions">${canWrite()?action('导入表格','id="openImport"'):''}${isAdmin()?`<a class="record-link" href="/api/backup" download>导出完整备份</a>`+action('仅导出 CRM','id="exportJson"'):''}${canWrite()?action('旧版数据迁移','id="legacyImport"'):''}</div></section></div>
+function settings(){return heading('团队与设置','')+(workspace?.settings()||'')+
+`<div class="settings-grid">${mailUI.settingsCard()}<section class="panel integration-card"><div class="integration-top"><div class="integration-brand">${glyph('data')}</div><div><h2>数据管理</h2>${badge('共享数据库')}</div></div><div class="actions">${canWrite()?action('导入表格','id="openImport"'):''}${isAdmin()?`<a class="record-link" href="${esc(teamLink('/api/backup'))}" download>导出完整备份</a>`+action('仅导出 CRM','id="exportJson"'):''}${canWrite()&&(!workspace||workspace.id==='main')?action('旧版数据迁移','id="legacyImport"'):''}</div></section></div>
 <section class="panel section member-list"><div class="panelhead"><h2>团队成员</h2>${isAdmin()?action('＋ 添加成员','id="addMember"'):''}</div><div class="tablewrap"><table><thead><tr><th>成员</th><th>登录邮箱</th><th>角色</th><th>状态</th>${isAdmin()?'<th>操作</th>':''}</tr></thead><tbody>${data.members.map(m=>`<tr><td>${esc(m.name)}${m.id===data.me.id?' / 我':''}</td><td>${esc(m.email)}</td><td>${roles[m.role]||esc(m.role)}</td><td>${badge(m.active?'已启用':'已停用',m.active?'':'neutral')}</td>${isAdmin()?`<td>${action('编辑',`data-edit-member="${m.id}"`)}</td>`:''}</tr>`).join('')}</tbody></table></div></section>
 ${isAdmin()?`<section class="panel section"><div class="panelhead"><h2>操作记录</h2>${action('加载 / 刷新记录','id="loadAudit"')}</div><div class="audit-list">${auditRows.map(r=>`<div class="audit-row"><div>${esc(r.summary)}<small>${esc(ownerName(r.actor_id))} / ${esc(r.action)}</small></div><small>${dateTime(r.created_at)}</small></div>`).join('')||'<p class="hint">点击加载，查看团队最近的操作记录。</p>'}</div></section>`:''}`;}
 function openModal(title,desc,content){const d=$('#modal');d.innerHTML=`<div class="modal-head"><div><h2 id="modalTitle">${esc(title)}</h2>${desc?`<p class="sub">${esc(desc)}</p>`:''}</div><button type="button" class="textbtn" data-close aria-label="关闭窗口">${glyph('close')}</button></div>${content}`;if(!d.open)d.showModal();}
@@ -182,15 +186,20 @@ async function runImport(){
   }catch(e){showError(e);btn.textContent='重新尝试剩余数据';btn.disabled=!importRows.length;}
   finally{try{await refresh();}catch(e){showError(e);}busy=false;if(file)file.disabled=false;}
 }
-async function legacyImport(){let old;try{old=JSON.parse(localStorage.getItem('creatordesk-v1')||'null');}catch{}const rows=(old?.creators||[]).filter(c=>!c.note?.includes('演示档案')&&!c.email?.endsWith('@example.com')).map(c=>({name:c.name,platform:c.platform,handle:c.handle,profile_url:c.profileUrl||'',email:c.email||'',country:c.country||'',niche:c.niche||'',followers:c.followers||'',source:'旧版浏览器名单迁移',note:c.note||''}));if(!rows.length)return openModal('旧版数据迁移','未发现可迁移的真实达人。','<p class="plain-note">此浏览器没有旧版真实记录，或只有预置示例。你也可以使用 CSV 导入现有飞书表格。旧版浏览器数据不会被自动清除。</p><div class="formactions"><button type="button" data-close>关闭</button></div>');importModal();importRows=rows;drawImportPreview();}
+async function legacyImport(){if(workspace&&workspace.id!=='main')return;let old;try{old=JSON.parse(localStorage.getItem('creatordesk-v1')||'null');}catch{}const rows=(old?.creators||[]).filter(c=>!c.note?.includes('演示档案')&&!c.email?.endsWith('@example.com')).map(c=>({name:c.name,platform:c.platform,handle:c.handle,profile_url:c.profileUrl||'',email:c.email||'',country:c.country||'',niche:c.niche||'',followers:c.followers||'',source:'旧版浏览器名单迁移',note:c.note||''}));if(!rows.length)return openModal('旧版数据迁移','未发现可迁移的真实达人。','<p class="plain-note">此浏览器没有旧版真实记录，或只有预置示例。你也可以使用 CSV 导入现有飞书表格。旧版浏览器数据不会被自动清除。</p><div class="formactions"><button type="button" data-close>关闭</button></div>');importModal();importRows=rows;drawImportPreview();}
 function legacyScreeningId(hash){try{return hash.startsWith('screening/')&&hash.split('/').length===2?decodeURIComponent(hash.slice(10)):'';}catch{return '';}}
-async function start(){try{await refresh(false);const h=location.hash.slice(1),route=parseProjectRoute(h),creatorRoute=parseCreatorRoute(h),discoveryRoute=parseDiscoveryRoute(h),legacyId=legacyScreeningId(h);
+async function start(){try{
+  const picker=document.getElementById?.('workspacePicker');
+  if(picker && !document.body.classList.contains('public-demo')){
+    workspace=await loadWorkspace({picker,openModal,toast,me:()=>data?.me,isBusy:()=>busy});
+  }
+  await refresh(false);const h=location.hash.slice(1),route=parseProjectRoute(h),creatorRoute=parseCreatorRoute(h),discoveryRoute=parseDiscoveryRoute(h),legacyId=legacyScreeningId(h);
 if(route){restoreProject(route.id,route.tab);view='project';selectedId=route.id;if(project(route.id)&&projectTab==='activity')loadProjectActivities();}
 else if(creatorRoute&&creator(creatorRoute.id)){view='detail';selectedId=creatorRoute.id;detailProjectId=project(creatorRoute.projectId)?creatorRoute.projectId:'';loadActivities();mailUI.loadCreator(selectedId);}
 else if(legacyId&&project(legacyId)){view='screening';selectedId=legacyId;screeningUI.open(selectedId,{sourceType:'discover'});}
 else if(discoveryRoute){view='discovery';selectedId=discoveryRoute.projectId;discoverySource=discoveryRoute.sourceType;discoveryUI.open(discoveryRoute);}
 else{view=Object.hasOwn(names,h)?h:'discovery';if(view==='discovery')discoveryUI.open({});}
-render();mailUI.handleReturn();}catch(e){$('#storageStatus').textContent='尚未连接';$('#app').innerHTML=heading('先登录你的团队工作台',e.message)+`<section class="panel">${empty('团队记录受到访问保护','使用已加入团队的账号登录。首次使用由网站所有者建立管理员身份。',`<a class="record-link" href="/signin-with-chatgpt?return_to=/workspace" target="_top">登录工作台 ${glyph('external')}</a>`)}</section>`;}}
+render();mailUI.handleReturn();}catch(e){$('#storageStatus').textContent='尚未连接';$('#app').innerHTML=heading('先登录你的团队工作台',e.message)+`<section class="panel">${empty('团队记录受到访问保护','使用已加入团队的账号登录。首次使用由网站所有者建立管理员身份。',`<a class="record-link" href="/workspace.html">重新选择工作区</a>　<a class="record-link" href="/signin-with-chatgpt?return_to=/workspace" target="_top">登录工作台 ${glyph('external')}</a>`)}</section>`;}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;if(b.hasAttribute('data-close')){if(busy)return toast('正在保存，请稍候');$('#modal').close();return;}if(b.id==='openGuide'){openGuideModal();return;}if(!data)return;if(busy&& !b.dataset.nav)return;const d=b.dataset;
 if(b.id==='toggleRail'){
   const collapsed=document.body.classList.toggle('rail-hidden');
@@ -266,7 +275,7 @@ window.addEventListener('hashchange',()=>{
 });
 let evaluatorUI;
 function makeEvaluator(){
-  return createEvaluatorUI({getRoot:()=>$('#evaluator-root'),getProjects:()=>data?.projects??[],canWrite,saveResult:input=>api('evaluator.save',input),refreshCRM:()=>refresh(false)});
+  return createEvaluatorUI({fetcher:teamFetch,getRoot:()=>$('#evaluator-root'),getProjects:()=>data?.projects??[],canWrite,saveResult:input=>api('evaluator.save',input),refreshCRM:()=>refresh(false)});
 }
 function evaluatorPage(){
   if(!evaluatorUI){
@@ -275,9 +284,10 @@ function evaluatorPage(){
   }
   return evaluatorUI.render();
 }
-const screeningUI=createScreeningUI({getData:()=>data,getProject:project,getRole:()=>data?.me,api,refreshCRM:()=>refresh(false),toast});
+const screeningUI=createScreeningUI({fetcher:teamFetch,getData:()=>data,getProject:project,getRole:()=>data?.me,api,refreshCRM:()=>refresh(false),toast});
 const discoveryUI=createDiscoveryWorkspace({getProjects:()=>data?.projects??[],getRole:()=>data?.me,screeningUI,getRoot:()=>$('#discovery-root'),onNavigate:({projectId,sourceType})=>go('discovery',projectId,sourceType),onNewProject:source=>projectForm('',source)});
+window.addEventListener('pageshow',event=>{if(event.persisted&&workspace)location.reload();});
 window.addEventListener('pagehide',()=>{discoveryUI.leave();integrationsUI.closeIfOpen();});
-const mailUI=createMailUI({esc,glyph,action,badge,heading,empty,openModal,toast,dateTime,getData:()=>data,getView:()=>view,getSelectedId:()=>selectedId,canEdit,isAdmin,render,refresh,go,isBusy:()=>busy,setBusy:value=>{busy=value;}});
-const integrationsUI=createIntegrationsUI({getRoot:()=>$('#app'),getDialog:()=>$('#modal'),getView:()=>view,render,openModal,toast,onChange:()=>screeningUI.refreshConnections()});
+const mailUI=createMailUI({fetcher:teamFetch,teamLink,esc,glyph,action,badge,heading,empty,openModal,toast,dateTime,getData:()=>data,getView:()=>view,getSelectedId:()=>selectedId,canEdit,isAdmin,render,refresh,go,isBusy:()=>busy,setBusy:value=>{busy=value;}});
+const integrationsUI=createIntegrationsUI({fetcher:teamFetch,getRoot:()=>$('#app'),getDialog:()=>$('#modal'),getView:()=>view,render,openModal,toast,onChange:()=>screeningUI.refreshConnections()});
 start();

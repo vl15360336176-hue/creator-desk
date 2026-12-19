@@ -50,6 +50,13 @@
       "when": 1796656602508,
       "tag": "0006_slimy_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797586176583,
+      "tag": "0007_workspaces",
+      "breakpoints": true
     }
   ]
 }

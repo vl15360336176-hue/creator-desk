@@ -11,7 +11,7 @@ import { IntegrationError } from '../lib/integrations/contracts.mjs';
 const source=stripTypeScriptTypes(readFileSync(new URL('../app/api/crm/route.ts',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'').replaceAll('export const ','const ')+'\n globalThis.handle=handle;';
 function handler(operate,authenticate=async()=>({id:'actor'}),onError=()=>{}){
  const createConnectionRuntime=({env,actor,siteId})=>({actor,siteId,resolveActorCredentials:async()=>({youtubeKey:env.YOUTUBE_API_KEY,modelKey:env.DEEPSEEK_API_KEY,modelName:env.DEEPSEEK_MODEL})});
- const context={env:{DB:{},YOUTUBE_API_KEY:'yt-secret',DEEPSEEK_API_KEY:'model-secret',DEEPSEEK_MODEL:'server-model'},hosting:{project_id:'isolated-handler-test'},createConnectionRuntime,IntegrationError,getChatGPTUser:async()=>({userId:'authenticated'}),authenticate,operate,CrmError,ScreeningError,logOperationalError:(ctx,err)=>logOperationalError(ctx,err,onError),Response,URL,console:{error:onError},fetch:()=>{throw Error('network');}};
+ const context={env:{DB:{},YOUTUBE_API_KEY:'yt-secret',DEEPSEEK_API_KEY:'model-secret',DEEPSEEK_MODEL:'server-model'},hosting:{project_id:'isolated-handler-test'},createConnectionRuntime,IntegrationError,getChatGPTUser:async()=>({userId:'authenticated'}),workspaceContext:async(_request,db,user,_email,siteId)=>({db,actor:await authenticate(db,user),siteId}),operate,CrmError,ScreeningError,logOperationalError:(ctx,err)=>logOperationalError(ctx,err,onError),Response,URL,console:{error:onError},fetch:()=>{throw Error('network');}};
  vm.runInNewContext(source,context);return context.handle;
 }
 const post=(body,headers={})=>new Request('https://desk.example/api/crm',{method:'POST',headers:{origin:'https://desk.example','content-type':'application/json',...headers},body});

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
-import { authenticate, operate, CrmError } from '../../../lib/crm.mjs';
+import { operate, CrmError } from '../../../lib/crm.mjs';
+import { workspaceContext } from '../../../lib/workspaces.mjs';
 import { logOperationalError } from '../../../lib/error-log.mjs';
 import { ScreeningError } from '../../../lib/screening/contracts.mjs';
 import { IntegrationError } from '../../../lib/integrations/contracts.mjs';
@@ -12,15 +13,14 @@ async function handle(request:Request){
   let action:string|undefined;
   const requestId:string|undefined=request.headers.get('cf-ray')||undefined;
   try{
-    const db=env.DB;
-    if(!db)return json({message:'团队数据库尚未就绪，请稍后刷新。'},503);
-    const actor=await authenticate(db,await getChatGPTUser(),env.INITIAL_ADMIN_EMAIL||'');
-    const runtime=createConnectionRuntime({db,actor,env,siteId:hosting.project_id});
+    if(!env.DB)return json({message:'团队数据库尚未就绪，请稍后刷新。'},503);
+    const {db,actor,siteId}=await workspaceContext(request,env.DB,await getChatGPTUser(),env.INITIAL_ADMIN_EMAIL||'',hosting.project_id);
+    const runtime=createConnectionRuntime({db,actor,env,siteId});
     if(request.method==='GET'){
       const url=new URL(request.url),queryAction=url.searchParams.get('action')||'state';
       action=queryAction;
       if(!['state','activities','project.activities','audit','screening.status','screening.list','screening.get'].includes(queryAction))return json({message:'接口不存在。'},404);
-      url.searchParams.delete('action');
+      url.searchParams.delete('action');url.searchParams.delete('workspace');
       return json(await operate(db,actor,queryAction,Object.fromEntries(url.searchParams),runtime));
     }
     if(request.headers.get('origin')!==new URL(request.url).origin)return json({message:'请求来源无效。'},403);

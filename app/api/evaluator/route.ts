@@ -1,16 +1,24 @@
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
-import { authenticate } from '../../../lib/crm.mjs';
+import { CrmError } from '../../../lib/crm.mjs';
+import { workspaceContext } from '../../../lib/workspaces.mjs';
 import { handleEvaluatorRequest } from '../../../lib/evaluator/http.mjs';
 import { createConnectionRuntime } from '../../../lib/integrations/runtime.mjs';
 import hosting from '../../../.openai/hosting.json';
 
 export const dynamic = 'force-dynamic';
 
-export function POST(request: Request) {
-  return handleEvaluatorRequest(request, {
-    db: env.DB,
-    authenticate: async (db: D1Database) => authenticate(db, await getChatGPTUser(), env.INITIAL_ADMIN_EMAIL || ''),
-    runtime:(actor:Awaited<ReturnType<typeof authenticate>>)=>createConnectionRuntime({db:env.DB,actor,env,siteId:hosting.project_id}),
-  });
+export async function POST(request: Request) {
+  try {
+    if (!env.DB) throw new CrmError('团队数据库尚未就绪。',503);
+    const {db,actor,siteId}=await workspaceContext(request,env.DB,await getChatGPTUser(),env.INITIAL_ADMIN_EMAIL||'',hosting.project_id);
+    return handleEvaluatorRequest(request, {
+      db,
+      authenticate: async () => actor,
+      runtime: createConnectionRuntime({ db, actor, env, siteId }),
+    });
+  } catch (error) {
+    return Response.json({message: error instanceof CrmError ? error.message : '暂时无法完成测算。'},
+      {status: error instanceof CrmError ? error.status : 500,headers:{'Cache-Control':'private, no-store'}});
+  }
 }

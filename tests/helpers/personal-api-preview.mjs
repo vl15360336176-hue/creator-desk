@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extname, resolve, sep } from 'node:path';
 import { withScreeningDb } from './d1.mjs';
-import { TEST_MASTER_KEY, fakeProviders } from './integrations.mjs';
+import { TEST_MASTER_KEY, fakeProviders, providerToken } from './integrations.mjs';
 import { operate, CrmError } from '../../lib/crm.mjs';
 import { IntegrationError, ERROR_MESSAGES } from '../../lib/integrations/contracts.mjs';
 import { ScreeningError } from '../../lib/screening/contracts.mjs';
@@ -19,7 +19,7 @@ export async function withPersonalApiPreview(fn, { port=0 }={}) {
     const publicRoot=fileURLToPath(new URL('../../public/',import.meta.url));
     const fake=fakeProviders();
     const fetcher=async(input,init={})=>{
-      const url=new URL(input),key=url.searchParams.get('key')||String(init.headers?.Authorization||'').replace(/^Bearer /,'');
+      const url=new URL(input),key=providerToken(url,init);
       if(!key.startsWith('demo-'))throw new IntegrationError('PREVIEW_ONLY',400);
       return fake.fetcher(input,init);
     };
@@ -36,7 +36,9 @@ export async function withPersonalApiPreview(fn, { port=0 }={}) {
         const request=new Request(url,{method:incoming.method,headers:incoming.headers,...(rawBody?{body:rawBody}:{})});
         const runtime=createConnectionRuntime({db:ctx.db,actor,env,siteId,fetcher});
         let response;
-        if(url.pathname.startsWith('/api/integrations')){
+        if(url.pathname==='/api/workspaces'&&request.method==='GET'){
+          response=Response.json({items:[{id:'main',name:'本地模拟预览',role:actor.role}],canCreate:false});
+        }else if(url.pathname.startsWith('/api/integrations')){
           const [, , , provider, suffix]=url.pathname.split('/');
           const operation=suffix||({GET:'list',PUT:'save',DELETE:'disconnect'}[request.method]);
           const describeConnections=async()=>({...(await runtime.describeConnections()),previewMode:true});

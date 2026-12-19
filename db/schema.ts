@@ -1,5 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { foreignKey, integer, primaryKey, sqliteTable, text, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
+// Only this directory spans companies. Each workspace has its own set of business tables.
+export const workspaces = sqliteTable('workspace_directory', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  createdAt: text('created_at').notNull(),
+});
 export const members = sqliteTable('crm_members', {
   id: text('id').primaryKey(), email: text('email').notNull(), userId: text('user_id'), name: text('name').notNull(),
   role: text('role').notNull().default('member'), active: integer('active').notNull().default(1), createdAt: text('created_at').notNull(),

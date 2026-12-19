@@ -1,8 +1,13 @@
 export const TEST_MASTER_KEY=Buffer.alloc(32,19).toString('base64url');
+export function providerToken(url, init) {
+  const headers = new Headers(init.headers);
+  if (url.origin === 'https://www.googleapis.com') return headers.get('x-goog-api-key') || '';
+  return (headers.get('authorization') || '').replace(/^Bearer /, '');
+}
 export function fakeProviders({beforeResponse,models=['deepseek-flash','deepseek-v4-pro']}={}){
   const calls=[];
   const fetcher=async(input,init={})=>{
-    const url=new URL(input);const token=url.searchParams.get('key')||String(init.headers?.Authorization||'').replace(/^Bearer /,'');
+    const url=new URL(input);const token=providerToken(url,init);
     calls.push({origin:url.origin,path:url.pathname,method:init.method,key:token});
     await beforeResponse?.({url,init,token});
     if(token.includes('invalid'))return Response.json({success:false,error_code:'AUTH_INVALID',message:token},{status:401});

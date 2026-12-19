@@ -12,7 +12,7 @@ const assets = [
   'evaluator.css', 'favicon.svg', 'integrations.css', 'linear-theme.css', 'nox-search.mjs',
   'projects.css', 'screening-criteria.mjs', 'screening-errors.mjs', 'screening-input.mjs',
   'screening-presentation.mjs', 'screening-results.mjs', 'screening.css', 'shared/evaluator-math.mjs',
-  'shared/html.mjs', 'shared/nox-tiering.mjs', 'style.css', 'tokens.css',
+  'workspaces.mjs', 'shared/html.mjs', 'shared/nox-tiering.mjs', 'style.css', 'tokens.css',
 ];
 
 const entry = '<script type="module" src="./crm.js"></script>';

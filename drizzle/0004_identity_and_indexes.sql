@@ -12,7 +12,7 @@ CREATE INDEX `crm_link_project` ON `crm_links` (`project_id`,`archived_at`);--> 
 CREATE INDEX `screening_event_candidate` ON `screening_events` (`run_id`,`candidate_id`,`created_at`);--> statement-breakpoint
 CREATE INDEX `screening_event_kind` ON `screening_events` (`run_id`,`kind`);--> statement-breakpoint
 CREATE INDEX `screening_run_project` ON `screening_runs` (`project_id`,`created_at`);--> statement-breakpoint
-WITH normalized AS (
+WITH normalized AS MATERIALIZED (
 	SELECT
 		`id`,
 		`platform`,
@@ -28,7 +28,7 @@ WITH normalized AS (
 	FROM `crm_creators`
 	WHERE `profile_url` <> '' AND instr(trim(`profile_url`), ' ') = 0 AND instr(`profile_url`, '%') = 0
 ),
-stripped_q AS (
+stripped_q AS MATERIALIZED (
 	SELECT
 		`id`,
 		`platform`,
@@ -36,14 +36,14 @@ stripped_q AS (
 	FROM normalized
 	WHERE `raw_path` <> ''
 ),
-clean_path AS (
+clean_path AS MATERIALIZED (
 	SELECT
 		`id`,
 		`platform`,
 		rtrim(CASE WHEN instr(`p1`, '#') > 0 THEN substr(`p1`, 1, instr(`p1`, '#') - 1) ELSE `p1` END, '/') AS `path`
 	FROM stripped_q
 ),
-channel_keys AS (
+channel_keys AS MATERIALIZED (
 	SELECT
 		`id` AS `creator_id`,
 		CASE
@@ -58,7 +58,7 @@ SELECT 'channel:' || `cid`, `creator_id`
 FROM channel_keys
 WHERE length(`cid`) = 24
   AND `cid` GLOB 'UC[A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-]';--> statement-breakpoint
-WITH normalized AS (
+WITH normalized AS MATERIALIZED (
 	SELECT
 		`id`,
 		CASE
@@ -73,20 +73,20 @@ WITH normalized AS (
 	FROM `crm_creators`
 	WHERE `platform` = 'YouTube' AND `profile_url` <> '' AND instr(trim(`profile_url`), ' ') = 0 AND instr(`profile_url`, '%') = 0
 ),
-stripped_q AS (
+stripped_q AS MATERIALIZED (
 	SELECT
 		`id`,
 		CASE WHEN instr(`raw_path`, '?') > 0 THEN substr(`raw_path`, 1, instr(`raw_path`, '?') - 1) ELSE `raw_path` END AS `p1`
 	FROM normalized
 	WHERE `raw_path` <> ''
 ),
-clean_path AS (
+clean_path AS MATERIALIZED (
 	SELECT
 		`id`,
 		rtrim(CASE WHEN instr(`p1`, '#') > 0 THEN substr(`p1`, 1, instr(`p1`, '#') - 1) ELSE `p1` END, '/') AS `path`
 	FROM stripped_q
 ),
-handle_keys AS (
+handle_keys AS MATERIALIZED (
 	SELECT
 		`id` AS `creator_id`,
 		CASE
@@ -100,7 +100,7 @@ INSERT OR IGNORE INTO `crm_creator_identities` (`identity_key`, `creator_id`)
 SELECT 'handle:' || lower(`h`), `creator_id`
 FROM handle_keys
 WHERE length(`h`) BETWEEN 1 AND 160 AND instr(`h`, '\') = 0;--> statement-breakpoint
-WITH clean_handles AS (
+WITH clean_handles AS MATERIALIZED (
 	SELECT
 		`id` AS `creator_id`,
 		CASE WHEN substr(trim(`handle`), 1, 1) = '@' THEN substr(trim(`handle`), 2) ELSE trim(`handle`) END AS `h`

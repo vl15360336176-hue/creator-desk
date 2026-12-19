@@ -263,7 +263,7 @@ export function createMockApi(origin, now = new Date()) {
     } catch (error) {
       if (error instanceof DemoError) return respond({ message: error.message, code: error.code, ...error.extra }, error.status);
       if (error instanceof SyntaxError) return respond({ message: '模拟请求的 JSON 无效。', code: 'DEMO_INPUT' }, 400);
-      console.error('CreatorDesk demo API', error);
+      console.error('CreatorDesk demo API', { code: 'DEMO_ERROR', status: 500 });
       return respond({ message: '模拟操作未完成，请刷新重试。', code: 'DEMO_ERROR' }, 500);
     }
   };
